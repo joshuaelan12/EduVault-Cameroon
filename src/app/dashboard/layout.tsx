@@ -5,7 +5,7 @@ import { useUser, useFirestore, useDoc, useMemoFirebase, useAuth } from '@/fireb
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect } from 'react';
 import { doc } from 'firebase/firestore';
-import { GraduationCap, LogOut, School, BookOpen, Sparkles } from 'lucide-react';
+import { BookMarked, GraduationCap, LogOut, School, BookOpen, Sparkles } from 'lucide-react';
 import {
   SidebarProvider,
   Sidebar,
@@ -107,6 +107,14 @@ export default function DashboardLayout({
               </SidebarMenuButton>
             </SidebarMenuItem>
             <SidebarMenuItem>
+              <SidebarMenuButton href="/dashboard/francophone" asChild>
+                <Link href="/dashboard/francophone">
+                  <BookMarked />
+                  Francophone BAC
+                </Link>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+                        <SidebarMenuItem>
               <SidebarMenuButton href="/dashboard/uba" asChild>
                 <Link href="/dashboard/uba">
                   <School />

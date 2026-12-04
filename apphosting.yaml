@@ -2,6 +2,17 @@
 # https://firebase.google.com/docs/app-hosting/configure
 
 runConfig:
-  # Increase this value if you'd like to automatically spin up
-  # more instances in response to increased traffic.
   maxInstances: 1
+
+env:
+  - variable: FAPSHI_BASE_URL
+    value: https://sandbox.fapshi.com
+  - variable: NEXT_PUBLIC_APP_URL
+    value: https://cameroonpastquestions.com
+  # Sensitive keys — store via Firebase secret manager:
+  # firebase apphosting:secrets:set FAPSHI_API_USER
+  # firebase apphosting:secrets:set FAPSHI_API_KEY
+  - variable: FAPSHI_API_USER
+    secret: FAPSHI_API_USER
+  - variable: FAPSHI_API_KEY
+    secret: FAPSHI_API_KEY

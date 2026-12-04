@@ -2,15 +2,18 @@
 
 import { useUser, useFirestore, useDoc, useMemoFirebase, useAuth } from '@/firebase';
 import { useRouter } from 'next/navigation';
-import { useEffect } from 'react';
-import { doc } from 'firebase/firestore';
+import { useEffect, useState } from 'react';
+import { doc, updateDoc } from 'firebase/firestore';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
-import { GraduationCap, LogOut, Wallet, MessageSquare, Smartphone } from 'lucide-react';
+import { GraduationCap, LogOut, Wallet, Loader2, CheckCircle, Phone } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import Link from 'next/link';
 import { signOut } from 'firebase/auth';
 import { Announcements } from '@/components/dashboard/Announcements';
+import { useToast } from '@/hooks/use-toast';
 
 // Explicitly type the user object based on your backend.json entity
 type UserData = {
@@ -23,13 +26,101 @@ type UserData = {
 };
 
 function ActivationPage() {
+    const { user } = useUser();
     const auth = useAuth();
+    const firestore = useFirestore();
     const router = useRouter();
+    const { toast } = useToast();
+    const [phone, setPhone] = useState('');
+    const [status, setStatus] = useState<'idle' | 'loading' | 'pending'>('idle');
+    const [transId, setTransId] = useState<string | null>(null);
 
     const handleLogout = () => {
         signOut(auth);
         router.push('/login');
     };
+
+    // Poll Fapshi every 5 seconds while waiting for payment confirmation
+    useEffect(() => {
+        if (status !== 'pending' || !transId || !user) return;
+
+        const interval = setInterval(async () => {
+            try {
+                const res = await fetch(`/api/fapshi/check?transId=${transId}`);
+                const data = await res.json();
+                if (data.status === 'SUCCESSFUL') {
+                    clearInterval(interval);
+                    // User is authenticated — existing Firestore rules allow owner to update their doc
+                    await updateDoc(doc(firestore, 'users', user.uid), { isActive: true });
+                    // Dashboard auto-refreshes via the real-time Firestore listener in the layout
+                }
+            } catch {
+                // Keep polling silently on transient errors
+            }
+        }, 5000);
+
+        return () => clearInterval(interval);
+    }, [status, transId, user, firestore]);
+
+    const handlePay = async () => {
+        if (!phone.trim()) {
+            toast({ variant: 'destructive', title: 'Enter your Mobile Money number' });
+            return;
+        }
+        setStatus('loading');
+        try {
+            const res = await fetch('/api/fapshi/initiate', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ uid: user?.uid, phone }),
+            });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error || 'Payment failed');
+            setTransId(data.transId);
+            setStatus('pending');
+        } catch (err: any) {
+            toast({ variant: 'destructive', title: 'Payment Error', description: err.message });
+            setStatus('idle');
+        }
+    };
+
+    if (status === 'pending') {
+        return (
+            <div className="container mx-auto py-12 px-4 flex items-center justify-center">
+                <Card className="w-full max-w-lg text-center">
+                    <CardHeader>
+                        <div className="flex justify-center mb-2">
+                            <CheckCircle className="w-12 h-12 text-green-500" />
+                        </div>
+                        <CardTitle>Payment Request Sent!</CardTitle>
+                        <CardDescription>
+                            A Mobile Money prompt has been sent to <strong>{phone}</strong>.
+                        </CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                        <div className="rounded-lg border bg-muted p-4 text-sm text-muted-foreground space-y-2">
+                            <p>1. Open the Mobile Money prompt on your phone.</p>
+                            <p>2. Enter your PIN to confirm the <strong>500 XAF</strong> payment.</p>
+                            <p>3. Your account will activate <strong>automatically</strong> — no action needed here.</p>
+                        </div>
+                        <div className="flex items-center justify-center gap-2 text-sm text-muted-foreground">
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                            Waiting for payment confirmation…
+                        </div>
+                    </CardContent>
+                    <CardFooter className="flex gap-2">
+                        <Button variant="outline" className="flex-1" onClick={() => setStatus('idle')}>
+                            Try Again
+                        </Button>
+                        <Button variant="outline" className="flex-1" onClick={handleLogout}>
+                            <LogOut className="mr-2 h-4 w-4" />
+                            Logout
+                        </Button>
+                    </CardFooter>
+                </Card>
+            </div>
+        );
+    }
 
     return (
         <div className="container mx-auto py-12 px-4 flex items-center justify-center">
@@ -40,7 +131,7 @@ function ActivationPage() {
                         Activate Your Account
                     </CardTitle>
                     <CardDescription>
-                        To get unlimited access to all past questions, you need to activate your account with a one-time fee.
+                        One-time activation fee for unlimited access to all past questions.
                     </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-6">
@@ -48,39 +139,36 @@ function ActivationPage() {
                         <p className="text-sm text-muted-foreground">One-Time Activation Fee</p>
                         <p className="text-4xl font-bold">500 XAF</p>
                     </div>
-                    <div className="space-y-4 rounded-lg border bg-card p-4">
-                        <h3 className="font-semibold">Step 1: Payment</h3>
-                        <p className="text-muted-foreground">
-                            Please send the activation fee via Mobile Money to:
-                        </p>
-                        <ul className="space-y-2 text-sm mb-4">
-                            <li><strong className="font-medium">Provider:</strong> MTN Mobile Money</li>
-                            <li><strong className="font-medium">Number:</strong> 654834766</li>
-                            <li><strong className="font-medium">Name:</strong> Maisa Elangwe Theophilus</li>
-                        </ul>
-                        <Button className="w-full bg-green-600 hover:bg-green-700 text-white font-bold" asChild>
-                            <a href="tel:*126*9*654834766*500%23">
-                                <Smartphone className="mr-2 h-5 w-5" />
-                                Pay Now (Dial Code)
-                            </a>
-                        </Button>
-                        <p className="text-[10px] text-center text-muted-foreground mt-2">
-                            Clicking "Pay Now" will open your phone dialer with the transaction code pre-filled.
+                    <div className="space-y-3">
+                        <Label htmlFor="phone" className="flex items-center gap-2">
+                            <Phone className="w-4 h-4" />
+                            MTN / Orange Mobile Money Number
+                        </Label>
+                        <Input
+                            id="phone"
+                            type="tel"
+                            placeholder="e.g. 677 123 456"
+                            value={phone}
+                            onChange={e => setPhone(e.target.value)}
+                            onKeyDown={e => e.key === 'Enter' && handlePay()}
+                            disabled={status === 'loading'}
+                        />
+                        <p className="text-xs text-muted-foreground">
+                            Enter your Cameroon Mobile Money number. You will receive a prompt on your phone to confirm.
                         </p>
                     </div>
-                     <div className="space-y-4 rounded-lg border bg-card p-4">
-                        <h3 className="font-semibold">Step 2: Verification</h3>
-                        <p className="text-muted-foreground">
-                           After payment, send a screenshot of the transaction via WhatsApp for verification:
-                        </p>
-                         <a href="https://wa.me/237680312275" target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 text-sm font-medium text-primary hover:underline">
-                            <MessageSquare className="inline-block w-4 h-4" />
-                            <span>+237 680 312 275</span>
-                        </a>
-                        <p className="text-xs text-muted-foreground pt-2">
-                           An administrator will activate your account upon confirmation. This usually takes less than 24 hours.
-                        </p>
-                    </div>
+                    <Button
+                        className="w-full bg-green-600 hover:bg-green-700 text-white font-bold"
+                        onClick={handlePay}
+                        disabled={status === 'loading'}
+                    >
+                        {status === 'loading' ? (
+                            <Loader2 className="mr-2 h-5 w-5 animate-spin" />
+                        ) : (
+                            <Wallet className="mr-2 h-5 w-5" />
+                        )}
+                        {status === 'loading' ? 'Sending request…' : 'Pay 500 XAF'}
+                    </Button>
                 </CardContent>
                 <CardFooter>
                     <Button variant="outline" className="w-full" onClick={handleLogout}>
