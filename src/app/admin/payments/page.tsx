@@ -21,7 +21,8 @@ import { DailyBarChart } from '@/components/admin/DailyBarChart';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { ACTIVATION_FEE, type PaymentRecord, dailySeries, downloadCsv, formatDate, formatXAF, toDate } from '@/lib/admin';
+import { PURPOSE_LABELS, purposeOf, type PaymentPurpose } from '@/lib/pricing';
+import { type PaymentRecord, dailySeries, downloadCsv, formatDate, formatXAF, toDate } from '@/lib/admin';
 
 type Verification = 'checking' | 'verified' | 'mismatch' | 'failed' | 'error';
 
@@ -69,6 +70,10 @@ export default function AdminPaymentsPage() {
       count: payments.data.length,
       month: sum(payments.data.filter((p) => time(p) >= startOfMonth)),
       today: sum(payments.data.filter((p) => time(p) >= startOfToday)),
+      byType: (['activation', 'paper', 'pass'] as PaymentPurpose[]).map((t) => {
+        const list = payments.data.filter((p) => purposeOf(p) === t);
+        return { type: t, count: list.length, amount: sum(list) };
+      }),
     };
   }, [payments.data]);
 
@@ -121,15 +126,15 @@ export default function AdminPaymentsPage() {
   const exportCsv = () =>
     downloadCsv(
       `payments-${new Date().toISOString().slice(0, 10)}.csv`,
-      ['Date', 'Name', 'Email', 'Amount (XAF)', 'Method', 'Transaction ID', 'User ID'],
-      filtered.map((p) => [formatDate(p.createdAt, true), p.userName, p.userEmail, p.amount, p.medium, p.transId, p.userId])
+      ['Date', 'Name', 'Email', 'Type', 'Paper', 'Amount (XAF)', 'Method', 'Transaction ID', 'User ID'],
+      filtered.map((p) => [formatDate(p.createdAt, true), p.userName, p.userEmail, PURPOSE_LABELS[purposeOf(p)], p.paperTitle ?? '', p.amount, p.medium, p.transId, p.userId])
     );
 
   return (
     <div className="space-y-6">
       <PageHeader
         title="Payments & Revenue"
-        description="Every activation payment recorded by the app, with on-demand verification against Fapshi."
+        description="Every payment recorded by the app – activations, single paper downloads and download passes – with on-demand verification against Fapshi."
         actions={
           <Button variant="outline" onClick={exportCsv} disabled={filtered.length === 0}>
             <Download className="mr-2 h-4 w-4" /> Export CSV
@@ -143,7 +148,19 @@ export default function AdminPaymentsPage() {
         <StatCard label="Total revenue" value={formatXAF(stats.total)} icon={Wallet} tone="amber" loading={payments.isLoading} />
         <StatCard label="This month" value={formatXAF(stats.month)} icon={CalendarDays} tone="primary" loading={payments.isLoading} />
         <StatCard label="Today" value={formatXAF(stats.today)} icon={TrendingUp} tone="green" loading={payments.isLoading} />
-        <StatCard label="Payments" value={stats.count} icon={Receipt} tone="violet" loading={payments.isLoading} hint={`${ACTIVATION_FEE} XAF per activation`} />
+        <StatCard label="Payments" value={stats.count} icon={Receipt} tone="violet" loading={payments.isLoading} hint={stats.byType.map((b) => `${b.count} ${b.type === 'activation' ? 'activations' : b.type === 'paper' ? 'papers' : 'passes'}`).join(' · ')} />
+      </div>
+
+      <div className="grid gap-3 sm:grid-cols-3">
+        {stats.byType.map((b) => (
+          <div key={b.type} className="flex items-center justify-between rounded-xl border bg-card px-4 py-3 text-sm shadow-sm">
+            <span>
+              <span className="font-medium">{PURPOSE_LABELS[b.type]}</span>
+              <span className="text-muted-foreground"> · {b.count}</span>
+            </span>
+            <span className="font-semibold tabular-nums">{formatXAF(b.amount)}</span>
+          </div>
+        ))}
       </div>
 
       <div className="grid gap-6 lg:grid-cols-3">
@@ -187,7 +204,7 @@ export default function AdminPaymentsPage() {
         {payments.isLoading ? (
           <div className="h-32 animate-pulse rounded-xl bg-muted" />
         ) : filtered.length === 0 ? (
-          <EmptyState icon={Receipt} title="No payments yet" text="Payments are recorded automatically when a student’s activation is confirmed." />
+          <EmptyState icon={Receipt} title="No payments yet" text="Payments are recorded automatically when Fapshi confirms a student’s payment." />
         ) : (
           <>
             <div className="hidden overflow-hidden rounded-xl border md:block">
@@ -196,6 +213,7 @@ export default function AdminPaymentsPage() {
                   <TableRow>
                     <TableHead>Date</TableHead>
                     <TableHead>Student</TableHead>
+                    <TableHead>Type</TableHead>
                     <TableHead>Amount</TableHead>
                     <TableHead>Transaction</TableHead>
                     <TableHead>Status</TableHead>
@@ -209,6 +227,10 @@ export default function AdminPaymentsPage() {
                       <TableCell>
                         <p className="font-medium">{p.userName || '—'}</p>
                         <p className="text-xs text-muted-foreground">{p.userEmail}</p>
+                      </TableCell>
+                      <TableCell>
+                        <p className="whitespace-nowrap">{PURPOSE_LABELS[purposeOf(p)]}</p>
+                        {p.paperTitle && <p className="max-w-[220px] truncate text-xs text-muted-foreground">{p.paperTitle}</p>}
                       </TableCell>
                       <TableCell className="whitespace-nowrap font-semibold">{formatXAF(Number(p.amount) || 0)}</TableCell>
                       <TableCell>
@@ -233,6 +255,7 @@ export default function AdminPaymentsPage() {
                     <div className="min-w-0">
                       <p className="truncate font-medium">{p.userName || p.userEmail || '—'}</p>
                       <p className="text-xs text-muted-foreground">{formatDate(p.createdAt, true)}</p>
+                      <p className="mt-1 text-xs">{PURPOSE_LABELS[purposeOf(p)]}{p.paperTitle ? ` · ${p.paperTitle}` : ''}</p>
                       <p className="mt-1 truncate font-mono text-xs text-muted-foreground">{p.transId || p.id}</p>
                     </div>
                     <p className="font-semibold">{formatXAF(Number(p.amount) || 0)}</p>

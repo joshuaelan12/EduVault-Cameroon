@@ -12,7 +12,7 @@ const faqs = [
   },
   {
     question: "How much does it cost?",
-    answer: "Access to our entire library requires a one-time activation fee of 500 XAF. There are no recurring subscriptions or hidden fees. Pay once, and get lifetime access.",
+    answer: "A one-time activation fee of 500 XAF lets you read every past question on the website, for life. To save papers on your device, you pay 100 XAF per paper, or 5,000 XAF once for the download pass (any paper, up to 30 downloads a day). GCE results booklets are free to download. There are no subscriptions.",
   },
   {
     question: "How do I make the payment?",
@@ -23,8 +23,8 @@ const faqs = [
     answer: "Account activation is fully automatic. As soon as your Mobile Money payment is confirmed, your account is activated, usually within a few seconds. No admin review required.",
   },
   {
-    question: "Can I download questions on multiple devices?",
-    answer: "Yes, once your account is activated, you can log in and download past questions from any device, including your phone, tablet, or computer.",
+    question: "Can I use it on several devices?",
+    answer: "Yes. Log in on your phone, tablet or computer to read every paper. Papers you bought, or downloads with your pass, work on any device you log in from.",
   },
 ];
 

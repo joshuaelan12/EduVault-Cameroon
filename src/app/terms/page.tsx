@@ -54,8 +54,9 @@ const sections: LegalSection[] = [
           <li>free exam guides and study tips that anyone can read;</li>
           <li>
             a library of past examination questions (for example GCE, BEPC, Probatoire, Baccalauréat, university and concours
-            papers) for activated accounts;
+            papers) that activated accounts can read on the website;
           </li>
+          <li>paid downloads of papers, and free downloads of GCE results booklets;</li>
           <li>an AI Tutor that answers study questions for activated accounts;</li>
           <li>announcements posted on your dashboard.</li>
         </ul>
@@ -88,20 +89,34 @@ const sections: LegalSection[] = [
     body: (
       <>
         <p>
-          Reading the exam guides is free. Access to the past questions library and the AI Tutor requires a{' '}
+          Reading the exam guides is free. Reading the past questions library on the website and using the AI Tutor requires a{' '}
           <strong>one-time activation fee of 500 XAF</strong>. There is no subscription and no recurring charge.
         </p>
+        <p>Downloading papers to keep on your device is paid separately:</p>
+        <ul>
+          <li>
+            <strong>Single paper – 100 XAF:</strong> lets you download that one paper, as often as you like, for as long as you
+            keep your account.
+          </li>
+          <li>
+            <strong>Download pass – 5,000 XAF, paid once:</strong> lets you download any paper in the library, including papers
+            added later, for as long as you keep your account. To prevent abuse, each account can make up to 30 paid downloads per
+            day (counted from midnight, Cameroon time).
+          </li>
+          <li>GCE results booklets are free to download for activated accounts.</li>
+        </ul>
+        <p>Downloads are for your personal study only. Sharing or reselling downloaded papers is not allowed.</p>
         <p>
           Payments are processed by our payment provider, Fapshi, using MTN Mobile Money or Orange Money. You pay on Fapshi’s
           secure page, and Fapshi’s own terms also apply to the payment. We never see or store your Mobile Money PIN.
         </p>
         <p>
-          Your account is activated automatically once Fapshi confirms the payment. If you paid but your account was not
-          activated, contact us with your registered email and the payment details, and we will fix it.
+          Your account is activated, or your download unlocked, automatically once Fapshi confirms the payment. If you paid but
+          did not get what you paid for, contact us with your registered email and the payment details, and we will fix it.
         </p>
         <p>
-          “Lifetime access” means access for as long as you keep your account and we operate the service. We may change the
-          price for new users in the future; this will not affect accounts that are already activated.
+          “Lifetime” and “for life” mean for as long as you keep your account and we operate the service. We may change our
+          prices in the future; this will not affect activations, papers or passes you have already paid for.
         </p>
       </>
     ),
@@ -112,13 +127,14 @@ const sections: LegalSection[] = [
     body: (
       <>
         <p>
-          Because the activation gives immediate access to digital content, the fee is generally not refundable once your account
-          has been activated.
+          Because activations, paper downloads and download passes give immediate access to digital content, they are generally
+          not refundable once they have been unlocked.
         </p>
         <p>We will refund or correct a payment if:</p>
         <ul>
           <li>you were charged more than once for the same account;</li>
-          <li>you were charged but we could not activate your account.</li>
+          <li>you were charged but we could not activate your account or unlock what you paid for;</li>
+          <li>you were charged for a paper you had already bought, or after you already had the download pass.</li>
         </ul>
         <p>
           To ask for a refund, contact us within 14 days of the payment at <a href={`mailto:${EMAIL}`}>{EMAIL}</a> with your

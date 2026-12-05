@@ -3,8 +3,9 @@ import { Check, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 
 const features = [
-  "Lifetime access to all documents",
-  "Unlimited downloads",
+  "Read every paper online, for life",
+  "Download a paper for 100 XAF, or any paper with the 5,000 XAF download pass",
+  "GCE results booklets free to download",
   "GCE, BAC, BEPC, university & concours papers",
   "Regular updates with new papers",
   "AI Tutor to explain difficult questions",
@@ -15,7 +16,7 @@ const productSchema = {
   '@context': 'https://schema.org',
   '@type': 'Product',
   name: 'Cameroon Past Questions – Lifetime Access',
-  description: 'One-time activation for unlimited lifetime access to GCE, University of Buea, and University of Bamenda past questions.',
+  description: 'One-time activation to read GCE, BAC, University of Buea and University of Bamenda past questions online, for life.',
   brand: { '@type': 'Brand', name: 'Cameroon Past Questions' },
   offers: {
     '@type': 'Offer',
@@ -52,7 +53,7 @@ export default function Pricing() {
               <span className="text-7xl font-extrabold">500</span>
               <span className="ml-1 text-2xl font-medium text-white/70">XAF</span>
             </div>
-            <p className="relative text-white/80">Pay once. Use forever.</p>
+            <p className="relative text-white/80">Pay once. Read forever.</p>
             <p className="relative mt-6 flex items-center justify-center gap-2 text-xs text-white/70">
               <ShieldCheck className="h-4 w-4" aria-hidden="true" /> Secure MTN &amp; Orange MoMo via Fapshi
             </p>

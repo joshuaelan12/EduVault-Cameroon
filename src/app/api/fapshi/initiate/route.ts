@@ -1,25 +1,43 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { PRICES, isPurpose, type PaymentPurpose } from '@/lib/pricing';
 
 const BASE_URL = process.env.FAPSHI_BASE_URL || 'https://sandbox.fapshi.com';
 const API_USER = process.env.FAPSHI_API_USER!;
 const API_KEY  = process.env.FAPSHI_API_KEY!;
 const APP_URL  = process.env.NEXT_PUBLIC_APP_URL || 'https://cameroonpastquestions.com';
 
+const MESSAGES: Record<PaymentPurpose, string> = {
+  activation: 'Cameroon Past Questions - Account Activation',
+  paper: 'Cameroon Past Questions - Paper Download',
+  pass: 'Cameroon Past Questions - Download Pass',
+};
+
 export async function POST(req: NextRequest) {
   try {
-    const { uid, email } = await req.json();
+    const { uid, email, purpose: rawPurpose, paperId, returnTo } = await req.json();
 
-    if (!uid) {
+    if (!uid || typeof uid !== 'string') {
       return NextResponse.json({ error: 'uid is required' }, { status: 400 });
     }
+    // Older clients send no purpose: that was always the activation.
+    const purpose: PaymentPurpose = rawPurpose === undefined ? 'activation' : rawPurpose;
+    if (!isPurpose(purpose)) {
+      return NextResponse.json({ error: 'Unknown payment type' }, { status: 400 });
+    }
+    if (purpose === 'paper' && (typeof paperId !== 'string' || !/^[a-z0-9-]{1,160}$/.test(paperId))) {
+      return NextResponse.json({ error: 'paperId is required' }, { status: 400 });
+    }
+    // Only send people back to a dashboard page on this site.
+    const back = typeof returnTo === 'string' && /^\/dashboard(\/[a-z0-9\-/]*)?$/.test(returnTo) ? returnTo : '/dashboard';
 
+    // The amount is always decided here, never by the browser.
     // initiate-pay returns a hosted Fapshi checkout link. The user enters their
     // MTN/Orange number on Fapshi's page, so no phone validation is needed here.
     const body: Record<string, unknown> = {
-      amount: 500,
-      message: 'EduVault Cameroon - Account Activation',
-      redirectUrl: `${APP_URL}/dashboard`,
-      externalId: uid, // read back from payment-status to identify the user
+      amount: PRICES[purpose],
+      message: MESSAGES[purpose],
+      redirectUrl: `${APP_URL}${back}`,
+      externalId: uid, // read back from payment-status to check who paid
     };
     if (email) body.email = email;
 
@@ -42,7 +60,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    return NextResponse.json({ link: data.link, transId: data.transId });
+    return NextResponse.json({ link: data.link, transId: data.transId, amount: PRICES[purpose] });
   } catch (err: any) {
     return NextResponse.json({ error: err.message || 'Server error' }, { status: 500 });
   }

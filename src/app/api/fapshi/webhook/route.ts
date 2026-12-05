@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { initializeApp, getApps } from 'firebase/app';
 import { getFirestore, doc, updateDoc } from 'firebase/firestore';
 import { firebaseConfig } from '@/firebase/config';
+import { PRICES } from '@/lib/pricing';
 
 const BASE_URL = process.env.FAPSHI_BASE_URL || 'https://sandbox.fapshi.com';
 const API_USER = process.env.FAPSHI_API_USER!;
@@ -31,6 +32,12 @@ export async function POST(req: NextRequest) {
     const statusData = await statusRes.json();
 
     if (statusData.status !== 'SUCCESSFUL') {
+      return NextResponse.json({ received: true, activated: false });
+    }
+
+    // Paper downloads and the download pass are recorded by the dashboard; only the
+    // activation payment activates an account.
+    if (statusData.amount !== PRICES.activation) {
       return NextResponse.json({ received: true, activated: false });
     }
 

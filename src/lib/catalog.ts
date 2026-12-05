@@ -305,3 +305,44 @@ export function catalog(): CatalogCollection[] {
 export function allDocumentUrls(): string[] {
   return pdfs('').map((f) => f.url);
 }
+
+/** A paper with the collection it belongs to, used by the paper viewer page. */
+export type PaperEntry = Paper & {
+  collection: string;
+  collectionLabel: string;
+  collectionHref: string;
+  /** Where the paper sits, e.g. "GCE O-Level · Biology". */
+  context: string;
+  /** Free to download (results booklets). */
+  free: boolean;
+};
+
+const FREE_COLLECTIONS = new Set(['results']);
+
+export function paperEntries(): PaperEntry[] {
+  const seen = new Set<string>();
+  const out: PaperEntry[] = [];
+  for (const c of catalog()) {
+    for (const p of c.papers) {
+      if (seen.has(p.id)) continue; // shared papers appear on both universities
+      seen.add(p.id);
+      const context =
+        c.key === 'gce'
+          ? `GCE ${p.group} · ${p.subject}`
+          : c.key === 'francophone'
+            ? `${p.group} · ${p.subject.replace(/ \(.*\)$/, '')}`
+            : c.key === 'results'
+              ? 'GCE Results'
+              : `${c.label} · ${p.group.split(' – ')[0]}`;
+      out.push({
+        ...p,
+        collection: c.key,
+        collectionLabel: c.label,
+        collectionHref: c.href,
+        context,
+        free: FREE_COLLECTIONS.has(c.key),
+      });
+    }
+  }
+  return out;
+}

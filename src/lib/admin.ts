@@ -23,6 +23,10 @@ export type PaymentRecord = {
   medium?: string | null;
   userEmail?: string | null;
   userName?: string | null;
+  /** activation, paper or pass. Missing on older records, which were all activations. */
+  type?: string;
+  paperId?: string | null;
+  paperTitle?: string | null;
   createdAt?: FirestoreDate;
 };
 

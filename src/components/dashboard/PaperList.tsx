@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { FileText } from "lucide-react";
 import type { Paper } from "@/lib/catalog";
 
@@ -18,11 +19,9 @@ export function sortPapers(papers: Paper[]) {
 
 export function PaperChip({ paper }: { paper: Paper }) {
   return (
-    <a
-      href={paper.url}
-      target="_blank"
-      rel="noopener"
-      title={`Open ${paper.title} (PDF, ${formatSize(paper.size)})`}
+    <Link
+      href={`/dashboard/paper/${paper.id}`}
+      title={`Open ${paper.title}`}
       className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border bg-background px-3 py-1.5 text-sm font-medium transition-colors hover:border-primary hover:bg-primary/5 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       <FileText
@@ -30,8 +29,8 @@ export function PaperChip({ paper }: { paper: Paper }) {
         aria-hidden="true"
       />
       <span>{paper.label}</span>
-      <span className="sr-only">, {paper.title}, PDF</span>
-    </a>
+      <span className="sr-only">, {paper.title}</span>
+    </Link>
   );
 }
 

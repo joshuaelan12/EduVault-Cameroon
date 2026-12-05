@@ -38,8 +38,13 @@ const sections: LegalSection[] = [
         </p>
         <p>
           <strong>When you pay:</strong> you enter your Mobile Money number and confirm the payment on Fapshi’s secure page. We
-          receive a transaction reference and the payment status from Fapshi so we can activate your account. We never see or
-          store your Mobile Money PIN.
+          receive a transaction reference, the amount and the payment status from Fapshi so we can activate your account or
+          unlock your downloads, and we record what you paid for (activation, a paper or the download pass). We never see or store
+          your Mobile Money PIN.
+        </p>
+        <p>
+          <strong>When you download a paid paper:</strong> we record which paper you downloaded and when, to apply the daily
+          download limit.
         </p>
         <p>
           <strong>When you use the AI Tutor:</strong> the question you type is sent to Google’s AI service to generate an
@@ -62,7 +67,8 @@ const sections: LegalSection[] = [
     body: (
       <ul>
         <li>to create your account, log you in and keep it secure;</li>
-        <li>to process your activation payment and give you access to the library;</li>
+        <li>to process your payments, give you access to the library and unlock the papers you pay to download;</li>
+        <li>to apply the daily download limit and prevent mass downloading;</li>
         <li>to answer your questions and provide support by email or WhatsApp;</li>
         <li>to send important information about your account or the service;</li>
         <li>to prevent fraud, account sharing and misuse of the service;</li>

@@ -3,7 +3,9 @@
 import { useUser, useFirestore, useDoc, useMemoFirebase, useAuth } from '@/firebase';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { doc, updateDoc, setDoc, serverTimestamp } from 'firebase/firestore';
+import { doc } from 'firebase/firestore';
+import { useStartPayment, usePendingPayment } from '@/hooks/use-fapshi-payment';
+import { DAILY_DOWNLOAD_LIMIT, PRICES } from '@/lib/pricing';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { GraduationCap, LogOut, Wallet, Loader2, CheckCircle } from 'lucide-react';
@@ -26,92 +28,32 @@ type UserData = {
 function ActivationPage({ fullName }: { fullName?: string }) {
     const { user } = useUser();
     const auth = useAuth();
-    const firestore = useFirestore();
     const router = useRouter();
     const { toast } = useToast();
-    const [status, setStatus] = useState<'idle' | 'loading' | 'pending'>('idle');
-    const [transId, setTransId] = useState<string | null>(null);
+    const { start, starting } = useStartPayment();
+    // Resumes the check when the user comes back from Fapshi's checkout page.
+    const { pending, outcome, cancel, clearOutcome } = usePendingPayment(['activation'], fullName);
+    const status: 'idle' | 'loading' | 'pending' = pending ? 'pending' : starting ? 'loading' : 'idle';
 
-    // When the user returns from Fapshi's checkout page, resume checking the
-    // transaction (Fapshi appends transId to the redirect URL; localStorage is a fallback).
     useEffect(() => {
-        if (!user) return;
-        const fromUrl = new URLSearchParams(window.location.search).get('transId');
-        const stored = localStorage.getItem(`fapshi_transId_${user.uid}`);
-        const id = fromUrl || stored;
-        if (id) {
-            setTransId(id);
-            setStatus('pending');
+        if (outcome?.kind === 'failed') {
+            toast({ variant: 'destructive', title: 'Payment not completed', description: 'Your payment failed or expired. Please try again.' });
         }
-    }, [user]);
+        // On success the layout's real-time listener sees isActive and shows the dashboard.
+        if (outcome) clearOutcome();
+    }, [outcome, toast, clearOutcome]);
 
     const handleLogout = () => {
         signOut(auth);
         router.push('/login');
     };
 
-    // Poll Fapshi every 5 seconds while waiting for payment confirmation
-    useEffect(() => {
-        if (status !== 'pending' || !transId || !user) return;
-
-        const interval = setInterval(async () => {
-            try {
-                const res = await fetch(`/api/fapshi/check?transId=${transId}`);
-                const data = await res.json();
-                if (data.status === 'SUCCESSFUL') {
-                    clearInterval(interval);
-                    localStorage.removeItem(`fapshi_transId_${user.uid}`);
-                    // Keep a record of the payment for the admin panel. A failure here must not block activation.
-                    try {
-                        await setDoc(doc(firestore, 'users', user.uid, 'payments', transId), {
-                            userId: user.uid,
-                            transId,
-                            amount: typeof data.amount === 'number' ? data.amount : 500,
-                            status: 'SUCCESSFUL',
-                            provider: 'fapshi',
-                            medium: data.medium ?? null,
-                            userEmail: user.email ?? null,
-                            userName: fullName ?? null,
-                            createdAt: serverTimestamp(),
-                        });
-                    } catch (e) {
-                        console.warn('Could not record payment', e);
-                    }
-                    // User is authenticated — existing Firestore rules allow owner to update their doc
-                    await updateDoc(doc(firestore, 'users', user.uid), { isActive: true });
-                    // Dashboard auto-refreshes via the real-time Firestore listener in the layout
-                } else if (data.status === 'FAILED' || data.status === 'EXPIRED') {
-                    clearInterval(interval);
-                    localStorage.removeItem(`fapshi_transId_${user.uid}`);
-                    setStatus('idle');
-                    setTransId(null);
-                    toast({ variant: 'destructive', title: 'Payment not completed', description: 'Your payment failed or expired. Please try again.' });
-                }
-            } catch {
-                // Keep polling silently on transient errors
-            }
-        }, 5000);
-
-        return () => clearInterval(interval);
-    }, [status, transId, user, firestore, toast, fullName]);
-
     const handlePay = async () => {
         if (!user) return;
-        setStatus('loading');
         try {
-            const res = await fetch('/api/fapshi/initiate', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ uid: user.uid, email: user.email }),
-            });
-            const data = await res.json();
-            if (!res.ok) throw new Error(data.error || 'Payment failed');
-            if (data.transId) localStorage.setItem(`fapshi_transId_${user.uid}`, data.transId);
-            // Send the user to Fapshi's hosted checkout page
-            window.location.href = data.link;
+            await start('activation', { returnTo: '/dashboard' });
         } catch (err: any) {
             toast({ variant: 'destructive', title: 'Payment Error', description: err.message });
-            setStatus('idle');
         }
     };
 
@@ -140,11 +82,7 @@ function ActivationPage({ fullName }: { fullName?: string }) {
                         </div>
                     </CardContent>
                     <CardFooter className="flex gap-2">
-                        <Button variant="outline" className="flex-1" onClick={() => {
-                            if (user) localStorage.removeItem(`fapshi_transId_${user.uid}`);
-                            setTransId(null);
-                            setStatus('idle');
-                        }}>
+                        <Button variant="outline" className="flex-1" onClick={cancel}>
                             Try Again
                         </Button>
                         <Button variant="outline" className="flex-1" onClick={handleLogout}>
@@ -166,7 +104,7 @@ function ActivationPage({ fullName }: { fullName?: string }) {
                         Activate Your Account
                     </CardTitle>
                     <CardDescription>
-                        One-time activation fee for unlimited access to all past questions.
+                        One-time activation fee to read every past question on the website.
                     </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-6">
@@ -228,7 +166,14 @@ function UserDashboard({ user }: { user: UserData }) {
                         </CardHeader>
                         <CardContent>
                             <p>Status: <span className="font-semibold text-green-600">Active</span></p>
-                            <p className="text-muted-foreground text-sm">You have full access to all resources.</p>
+                            <p className="text-muted-foreground text-sm">You can read every paper on the website.</p>
+                            <p className="mt-3 text-sm">
+                                To save papers on your device: {PRICES.paper} XAF per paper, or {PRICES.pass} XAF once for the download pass
+                                (any paper, up to {DAILY_DOWNLOAD_LIMIT} a day). Results booklets are free.
+                            </p>
+                            <Button variant="link" className="h-auto px-0" asChild>
+                                <Link href="/dashboard/downloads">My Downloads</Link>
+                            </Button>
                         </CardContent>
                          <CardFooter>
                             <Button variant="outline" onClick={handleLogout}>

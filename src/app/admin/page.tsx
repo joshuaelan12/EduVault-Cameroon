@@ -112,7 +112,7 @@ export default function AdminOverviewPage() {
       </div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Estimated revenue" value={formatXAF(stats.estimatedRevenue)} icon={TrendingUp} tone="slate" loading={loading} hint={`Active users × ${ACTIVATION_FEE} XAF`} />
+        <StatCard label="Activation fees (estimate)" value={formatXAF(stats.estimatedRevenue)} icon={TrendingUp} tone="slate" loading={loading} hint={`Active users × ${ACTIVATION_FEE} XAF`} />
         <StatCard label="Inactive users" value={stats.inactive} icon={UserX} tone="rose" loading={loading} hint="Registered but not paid – follow up!" />
         <StatCard label="New this week" value={stats.newThisWeek} icon={UserPlus} tone="primary" loading={loading} hint="Users with a recorded sign-up date" />
         <StatCard label="Open support messages" value={stats.openMessages} icon={Inbox} tone="amber" loading={messages.isLoading} hint={<Link href="/admin/messages" className="underline">Open the inbox</Link>} />

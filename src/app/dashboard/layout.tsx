@@ -5,7 +5,8 @@ import { useUser, useFirestore, useDoc, useMemoFirebase, useAuth } from '@/fireb
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect } from 'react';
 import { doc } from 'firebase/firestore';
-import { BookMarked, GraduationCap, LogOut, School, BookOpen, Sparkles, Award } from 'lucide-react';
+import { BookMarked, GraduationCap, LogOut, School, BookOpen, Sparkles, Award, Download } from 'lucide-react';
+import PaymentWatcher from '@/components/dashboard/PaymentWatcher';
 import {
   SidebarProvider,
   Sidebar,
@@ -139,6 +140,14 @@ export default function DashboardLayout({
               </SidebarMenuButton>
             </SidebarMenuItem>
              <SidebarMenuItem>
+              <SidebarMenuButton asChild isActive={pathname === "/dashboard/downloads"}>
+                <Link href="/dashboard/downloads">
+                  <Download />
+                  My Downloads
+                </Link>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+            <SidebarMenuItem>
               <SidebarMenuButton asChild isActive={pathname === "/dashboard/ai-tutor" || pathname.startsWith("/dashboard/ai-tutor/")}>
                 <Link href="/dashboard/ai-tutor">
                   <Sparkles />
@@ -172,7 +181,10 @@ export default function DashboardLayout({
                  </Button>
              </div>
         </header>
-        <div className="flex-1 overflow-y-auto p-4 md:p-6">{children}</div>
+        <div className="flex-1 overflow-y-auto p-4 md:p-6">
+          {userData?.isActive && <PaymentWatcher fullName={userData.fullName} />}
+          {children}
+        </div>
       </SidebarInset>
     </SidebarProvider>
   );
