@@ -103,6 +103,11 @@ export default function RegisterPage() {
               <Button className="w-full" type="submit" disabled={loading}>
                 {loading ? 'Creating account...' : 'Create account'}
               </Button>
+              <p className="text-center text-xs text-muted-foreground">
+                By creating an account, you agree to our{" "}
+                <Link href="/terms" className="underline">Terms of Service</Link> and{" "}
+                <Link href="/privacy" className="underline">Privacy Policy</Link>.
+              </p>
               <div className="text-center text-sm">
                 Already have an account?{" "}
                 <Link href="/login" className="underline">
