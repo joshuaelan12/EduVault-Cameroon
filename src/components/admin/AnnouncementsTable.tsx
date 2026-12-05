@@ -1,14 +1,5 @@
 'use client';
 
-import { useState } from 'react';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -21,78 +12,87 @@ import {
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
-import { Trash2 } from 'lucide-react';
+import { Megaphone, Trash2 } from 'lucide-react';
 import { useFirestore } from '@/firebase';
-import { doc } from 'firebase/firestore';
-import { deleteDocumentNonBlocking } from '@/firebase/non-blocking-updates';
+import { deleteDoc, doc } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 import { format } from 'date-fns';
-import type { WithId } from '@/firebase';
+import { EmptyState } from '@/components/admin/AdminUi';
+import { cn } from '@/lib/utils';
 
-type Announcement = {
-  title: string;
-  message: string;
-  startAt: { seconds: number; nanoseconds: number; };
-  endAt: { seconds: number; nanoseconds: number; };
-};
+type Ts = { seconds: number; nanoseconds: number };
+type Announcement = { id: string; title: string; message: string; startAt: Ts; endAt: Ts };
+export type AnnouncementStatus = 'live' | 'scheduled' | 'expired';
 
-interface AnnouncementsTableProps {
-  announcements: WithId<Announcement>[];
+export function announcementStatus(a: { startAt: Ts; endAt: Ts }, now = Date.now()): AnnouncementStatus {
+  if (a.startAt?.seconds * 1000 > now) return 'scheduled';
+  if (a.endAt?.seconds * 1000 < now) return 'expired';
+  return 'live';
 }
 
-export function AnnouncementsTable({ announcements }: AnnouncementsTableProps) {
+const STATUS_STYLE: Record<AnnouncementStatus, string> = {
+  live: 'bg-green-100 text-green-800',
+  scheduled: 'bg-violet-100 text-violet-800',
+  expired: 'bg-slate-100 text-slate-600',
+};
+
+const fmt = (t: Ts) => (t?.seconds ? format(new Date(t.seconds * 1000), 'd MMM yyyy') : '—');
+
+export function AnnouncementsTable({ announcements }: { announcements: Announcement[] }) {
   const firestore = useFirestore();
   const { toast } = useToast();
 
-  const handleDelete = (announcementId: string) => {
-    const announcementDocRef = doc(firestore, 'announcements', announcementId);
-    deleteDocumentNonBlocking(announcementDocRef);
-    toast({
-      title: 'Announcement Deleted',
-      description: 'The announcement has been successfully deleted.',
-    });
+  const handleDelete = async (id: string) => {
+    try {
+      await deleteDoc(doc(firestore, 'announcements', id));
+      toast({ title: 'Announcement deleted' });
+    } catch {
+      toast({ variant: 'destructive', title: 'Could not delete the announcement' });
+    }
   };
 
+  if (announcements.length === 0) {
+    return <EmptyState icon={Megaphone} title="No announcements yet" text="Create one with the form to show it on student dashboards." />;
+  }
+
   return (
-    <Table>
-      <TableHeader>
-        <TableRow>
-          <TableHead>Title</TableHead>
-          <TableHead>Starts</TableHead>
-          <TableHead>Ends</TableHead>
-          <TableHead className="text-right">Action</TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {announcements.map((ann) => (
-          <TableRow key={ann.id}>
-            <TableCell className="font-medium max-w-[200px] truncate">{ann.title}</TableCell>
-            <TableCell>{format(new Date(ann.startAt.seconds * 1000), 'MMM d, yyyy')}</TableCell>
-            <TableCell>{format(new Date(ann.endAt.seconds * 1000), 'MMM d, yyyy')}</TableCell>
-            <TableCell className="text-right">
+    <ul className="space-y-3">
+      {announcements.map((a) => {
+        const status = announcementStatus(a);
+        return (
+          <li key={a.id} className={cn('rounded-xl border p-4', status === 'expired' && 'opacity-75')}>
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="font-semibold">{a.title}</p>
+                  <span className={cn('rounded-full px-2 py-0.5 text-xs font-medium capitalize', STATUS_STYLE[status])}>{status}</span>
+                </div>
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  {fmt(a.startAt)} → {fmt(a.endAt)}
+                </p>
+              </div>
               <AlertDialog>
                 <AlertDialogTrigger asChild>
-                  <Button variant="ghost" size="icon">
+                  <Button variant="ghost" size="icon" aria-label={`Delete ${a.title}`}>
                     <Trash2 className="h-4 w-4 text-destructive" />
                   </Button>
                 </AlertDialogTrigger>
                 <AlertDialogContent>
                   <AlertDialogHeader>
-                    <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
-                    <AlertDialogDescription>
-                      This action cannot be undone. This will permanently delete the announcement.
-                    </AlertDialogDescription>
+                    <AlertDialogTitle>Delete this announcement?</AlertDialogTitle>
+                    <AlertDialogDescription>“{a.title}” will be removed from every student dashboard. This cannot be undone.</AlertDialogDescription>
                   </AlertDialogHeader>
                   <AlertDialogFooter>
                     <AlertDialogCancel>Cancel</AlertDialogCancel>
-                    <AlertDialogAction onClick={() => handleDelete(ann.id)}>Delete</AlertDialogAction>
+                    <AlertDialogAction onClick={() => handleDelete(a.id)}>Delete</AlertDialogAction>
                   </AlertDialogFooter>
                 </AlertDialogContent>
               </AlertDialog>
-            </TableCell>
-          </TableRow>
-        ))}
-      </TableBody>
-    </Table>
+            </div>
+            <p className="mt-2 line-clamp-3 whitespace-pre-wrap break-words text-sm text-muted-foreground">{a.message}</p>
+          </li>
+        );
+      })}
+    </ul>
   );
 }

@@ -1,5 +1,6 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Mail, Phone } from "lucide-react";
+import ContactForm from "./ContactForm";
 
 export default function Contact() {
   return (
@@ -14,7 +15,8 @@ export default function Contact() {
             We&apos;re here to help with any questions you may have about our services.
           </p>
         </div>
-        <div className="max-w-3xl mx-auto grid grid-cols-1 md:grid-cols-2 gap-8">
+        <div className="max-w-5xl mx-auto grid grid-cols-1 lg:grid-cols-[1fr_1.4fr] gap-8 items-start">
+          <div className="grid gap-6">
           <Card className="rounded-2xl shadow-sm transition hover:-translate-y-1 hover:shadow-lg">
             <CardHeader className="flex flex-row items-center gap-4 pb-2">
               <Mail className="w-6 h-6 text-primary" aria-hidden="true" />
@@ -39,6 +41,8 @@ export default function Contact() {
               </a>
             </CardContent>
           </Card>
+          </div>
+          <ContactForm />
         </div>
       </div>
     </section>

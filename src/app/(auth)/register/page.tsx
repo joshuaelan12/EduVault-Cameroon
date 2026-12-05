@@ -9,6 +9,7 @@ import { useAuth, useFirestore } from "@/firebase";
 import { createUserWithEmailAndPassword } from "firebase/auth";
 import { doc } from "firebase/firestore";
 import { setDocumentNonBlocking } from "@/firebase/non-blocking-updates";
+import { serverTimestamp } from "firebase/firestore";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -48,6 +49,7 @@ export default function RegisterPage() {
         role: 'student',
         termsAccepted: true, // Assuming this is handled in the form
         locale: 'en',
+        createdAt: serverTimestamp(),
       };
       
       setDocumentNonBlocking(userDocRef, userData, { merge: true });

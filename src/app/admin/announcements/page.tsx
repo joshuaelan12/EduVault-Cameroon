@@ -1,68 +1,63 @@
 'use client';
 
-import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
-import { collection, query, orderBy } from 'firebase/firestore';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Skeleton } from '@/components/ui/skeleton';
+import { useMemo } from 'react';
+import { collection, orderBy, query } from 'firebase/firestore';
+import { CalendarClock, Megaphone, Radio, Archive } from 'lucide-react';
+import { useFirestore } from '@/firebase';
+import { useSafeCollection } from '@/hooks/use-safe-collection';
 import { AnnouncementForm } from '@/components/admin/AnnouncementForm';
-import { AnnouncementsTable } from '@/components/admin/AnnouncementsTable';
+import { AnnouncementsTable, announcementStatus } from '@/components/admin/AnnouncementsTable';
+import { PageHeader, Panel, RulesNotice, StatCard } from '@/components/admin/AdminUi';
 
 export type Announcement = {
-    id: string;
-    title: string;
-    message: string;
-    startAt: { seconds: number; nanoseconds: number; };
-    endAt: { seconds: number; nanoseconds: number; };
+  id: string;
+  title: string;
+  message: string;
+  startAt: { seconds: number; nanoseconds: number };
+  endAt: { seconds: number; nanoseconds: number };
 };
 
-
 export default function AnnouncementsPage() {
-    const firestore = useFirestore();
+  const firestore = useFirestore();
+  const q = useMemo(() => query(collection(firestore, 'announcements'), orderBy('startAt', 'desc')), [firestore]);
+  const { data: raw, isLoading, error } = useSafeCollection<Announcement>(q);
+  const data = useMemo(() => raw ?? [], [raw]);
 
-    const announcementsQuery = useMemoFirebase(() => {
-        return query(collection(firestore, 'announcements'), orderBy('startAt', 'desc'));
-    }, [firestore]);
+  const counts = useMemo(() => {
+    const c = { live: 0, scheduled: 0, expired: 0 };
+    for (const a of data) c[announcementStatus(a)] += 1;
+    return c;
+  }, [data]);
 
-    const { data: announcements, isLoading } = useCollection<Announcement>(announcementsQuery);
+  return (
+    <div className="space-y-6">
+      <PageHeader title="Announcements" description="Messages shown to students on their dashboard between the start and end dates." />
 
-    return (
-        <div className="space-y-6">
-            <div className="flex flex-col gap-y-2">
-                <h1 className="text-3xl font-bold tracking-tight">Announcement Management</h1>
-                <p className="text-muted-foreground">Create, view, and manage site-wide announcements.</p>
+      {error && <RulesNotice what="announcements" />}
+
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <StatCard label="Live now" value={counts.live} icon={Radio} tone="green" loading={isLoading} />
+        <StatCard label="Scheduled" value={counts.scheduled} icon={CalendarClock} tone="violet" loading={isLoading} />
+        <StatCard label="Expired" value={counts.expired} icon={Archive} tone="slate" loading={isLoading} />
+        <StatCard label="Total" value={data.length} icon={Megaphone} loading={isLoading} />
+      </div>
+
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,380px)_1fr]">
+        <Panel title="New announcement" description="Shown to every signed-in student during the dates you choose.">
+          <AnnouncementForm />
+        </Panel>
+        <Panel title="All announcements">
+          {isLoading ? (
+            <div className="space-y-3">
+              {[0, 1, 2].map((i) => (
+                <div key={i} className="h-20 animate-pulse rounded-xl bg-muted" />
+              ))}
             </div>
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                <div className="lg:col-span-1">
-                    <Card>
-                        <CardHeader>
-                            <CardTitle>Create Announcement</CardTitle>
-                            <CardDescription>This will be displayed to all active users on their dashboard.</CardDescription>
-                        </CardHeader>
-                        <CardContent>
-                            <AnnouncementForm />
-                        </CardContent>
-                    </Card>
-                </div>
-                <div className="lg:col-span-2">
-                    <Card>
-                        <CardHeader>
-                            <CardTitle>Existing Announcements</CardTitle>
-                             <CardDescription>List of all created announcements.</CardDescription>
-                        </CardHeader>
-                        <CardContent>
-                             {isLoading ? (
-                                <div className="space-y-2">
-                                    <Skeleton className="h-10 w-full" />
-                                    <Skeleton className="h-10 w-full" />
-                                    <Skeleton className="h-10 w-full" />
-                                </div>
-                                ) : (
-                                <AnnouncementsTable announcements={announcements || []} />
-                            )}
-                        </CardContent>
-                    </Card>
-                </div>
-            </div>
-        </div>
-    );
+          ) : (
+            <AnnouncementsTable announcements={data} />
+          )}
+        </Panel>
+      </div>
+    </div>
+  );
 }

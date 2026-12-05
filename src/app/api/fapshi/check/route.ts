@@ -6,16 +6,29 @@ const API_KEY  = process.env.FAPSHI_API_KEY!;
 
 export async function GET(req: NextRequest) {
   const transId = req.nextUrl.searchParams.get('transId');
+  // Optional: the Firebase UID the payment should belong to. When given, the
+  // response says whether Fapshi's record matches it (used by the admin panel).
+  const uid = req.nextUrl.searchParams.get('uid');
   if (!transId) {
     return NextResponse.json({ error: 'transId is required' }, { status: 400 });
   }
 
   try {
-    const res = await fetch(`${BASE_URL}/payment-status/${transId}`, {
+    const res = await fetch(`${BASE_URL}/payment-status/${encodeURIComponent(transId)}`, {
       headers: { apiuser: API_USER, apikey: API_KEY },
+      cache: 'no-store',
     });
     const data = await res.json();
-    return NextResponse.json({ status: data.status });
+    if (!res.ok) {
+      return NextResponse.json({ error: data.message || 'Status check failed' }, { status: res.status });
+    }
+    return NextResponse.json({
+      status: data.status,
+      amount: typeof data.amount === 'number' ? data.amount : null,
+      medium: data.medium ?? null,
+      dateConfirmed: data.dateConfirmed ?? null,
+      ...(uid ? { matchesUser: data.externalId === uid } : {}),
+    });
   } catch (err: any) {
     return NextResponse.json({ error: err.message }, { status: 500 });
   }

@@ -3,7 +3,7 @@
 import { useUser, useFirestore, useDoc, useMemoFirebase, useAuth } from '@/firebase';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { doc, updateDoc } from 'firebase/firestore';
+import { doc, updateDoc, setDoc, serverTimestamp } from 'firebase/firestore';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { GraduationCap, LogOut, Wallet, Loader2, CheckCircle } from 'lucide-react';
@@ -23,7 +23,7 @@ type UserData = {
   role: string;
 };
 
-function ActivationPage() {
+function ActivationPage({ fullName }: { fullName?: string }) {
     const { user } = useUser();
     const auth = useAuth();
     const firestore = useFirestore();
@@ -61,6 +61,22 @@ function ActivationPage() {
                 if (data.status === 'SUCCESSFUL') {
                     clearInterval(interval);
                     localStorage.removeItem(`fapshi_transId_${user.uid}`);
+                    // Keep a record of the payment for the admin panel. A failure here must not block activation.
+                    try {
+                        await setDoc(doc(firestore, 'users', user.uid, 'payments', transId), {
+                            userId: user.uid,
+                            transId,
+                            amount: typeof data.amount === 'number' ? data.amount : 500,
+                            status: 'SUCCESSFUL',
+                            provider: 'fapshi',
+                            medium: data.medium ?? null,
+                            userEmail: user.email ?? null,
+                            userName: fullName ?? null,
+                            createdAt: serverTimestamp(),
+                        });
+                    } catch (e) {
+                        console.warn('Could not record payment', e);
+                    }
                     // User is authenticated — existing Firestore rules allow owner to update their doc
                     await updateDoc(doc(firestore, 'users', user.uid), { isActive: true });
                     // Dashboard auto-refreshes via the real-time Firestore listener in the layout
@@ -77,7 +93,7 @@ function ActivationPage() {
         }, 5000);
 
         return () => clearInterval(interval);
-    }, [status, transId, user, firestore, toast]);
+    }, [status, transId, user, firestore, toast, fullName]);
 
     const handlePay = async () => {
         if (!user) return;
@@ -271,7 +287,7 @@ export default function DashboardPage() {
 
   // If user data exists, decide which component to show
   if (userData) {
-    return userData.isActive ? <UserDashboard user={userData} /> : <ActivationPage />;
+    return userData.isActive ? <UserDashboard user={userData} /> : <ActivationPage fullName={userData.fullName} />;
   }
   
   // Fallback if there's a user but no doc (this covers the admin case)

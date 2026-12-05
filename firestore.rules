@@ -125,9 +125,16 @@ service cloud.firestore {
        */
       match /payments/{paymentId} {
         allow get, list: if isOwner(userId) || isAdmin();
-        allow create: if isOwner(userId) && incomingDataMatchesPathId(userId, 'userId');
-        allow update: if (isOwner(userId) || isAdmin()) && isExistingDoc() && internalIdIsImmutable('userId');
-        allow delete: if (isOwner(userId) || isAdmin()) && isExistingDoc();
+        // Written by the dashboard once Fapshi reports the payment as SUCCESSFUL.
+        // Records can be verified against Fapshi from the admin Payments page.
+        allow create: if isOwner(userId) && incomingDataMatchesPathId(userId, 'userId')
+                      && request.resource.data.transId == paymentId
+                      && request.resource.data.amount is number
+                      && request.resource.data.amount > 0 && request.resource.data.amount <= 100000
+                      && request.resource.data.status == 'SUCCESSFUL';
+        // Students cannot edit or remove their payment records once written.
+        allow update: if isAdmin() && isExistingDoc() && internalIdIsImmutable('userId');
+        allow delete: if isAdmin() && isExistingDoc();
       }
 
       /**
@@ -173,6 +180,34 @@ service cloud.firestore {
       }
     }
     
+    /**
+     * @description Lets admins query every user's payments at once
+     *              (collectionGroup('payments')) for the admin Payments page.
+     * @path /{path=**}/payments/{paymentId}
+     */
+    match /{path=**}/payments/{paymentId} {
+      allow get, list: if isAdmin();
+    }
+
+    /**
+     * @description Messages sent from the public contact form. Anyone can send one;
+     *              only admins can read, resolve or delete them (admin Support Inbox).
+     * @path /contactMessages/{messageId}
+     */
+    match /contactMessages/{messageId} {
+      allow create: if request.resource.data.keys().hasOnly(['name', 'contact', 'topic', 'message', 'status', 'createdAt'])
+                    && request.resource.data.name is string
+                    && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 100
+                    && request.resource.data.contact is string
+                    && request.resource.data.contact.size() > 0 && request.resource.data.contact.size() <= 120
+                    && request.resource.data.topic is string && request.resource.data.topic.size() <= 40
+                    && request.resource.data.message is string
+                    && request.resource.data.message.size() > 0 && request.resource.data.message.size() <= 2000
+                    && request.resource.data.status == 'new'
+                    && request.resource.data.createdAt == request.time;
+      allow get, list, update, delete: if isAdmin();
+    }
+
     /**
      * @description Publicly readable collection of documents. Any signed-in user can read.
      * @path /documents/{documentId}
