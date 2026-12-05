@@ -5,7 +5,7 @@ import { useUser, useFirestore, useDoc, useMemoFirebase, useAuth } from '@/fireb
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect } from 'react';
 import { doc } from 'firebase/firestore';
-import { BookMarked, GraduationCap, LogOut, School, BookOpen, Sparkles } from 'lucide-react';
+import { BookMarked, GraduationCap, LogOut, School, BookOpen, Sparkles, Award } from 'lucide-react';
 import {
   SidebarProvider,
   Sidebar,
@@ -99,7 +99,7 @@ export default function DashboardLayout({
         <SidebarContent>
           <SidebarMenu>
             <SidebarMenuItem>
-              <SidebarMenuButton href="/dashboard/gce" asChild>
+              <SidebarMenuButton asChild isActive={pathname === "/dashboard/gce" || pathname.startsWith("/dashboard/gce/")}>
                 <Link href="/dashboard/gce">
                   <BookOpen />
                   GCE Past Questions
@@ -107,15 +107,23 @@ export default function DashboardLayout({
               </SidebarMenuButton>
             </SidebarMenuItem>
             <SidebarMenuItem>
-              <SidebarMenuButton href="/dashboard/francophone" asChild>
+              <SidebarMenuButton asChild isActive={pathname === "/dashboard/results" || pathname.startsWith("/dashboard/results/")}>
+                <Link href="/dashboard/results">
+                  <Award />
+                  GCE Results
+                </Link>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+            <SidebarMenuItem>
+              <SidebarMenuButton asChild isActive={pathname === "/dashboard/francophone" || pathname.startsWith("/dashboard/francophone/")}>
                 <Link href="/dashboard/francophone">
                   <BookMarked />
-                  Francophone BAC
+                  BAC, Probatoire, BEPC
                 </Link>
               </SidebarMenuButton>
             </SidebarMenuItem>
                         <SidebarMenuItem>
-              <SidebarMenuButton href="/dashboard/uba" asChild>
+              <SidebarMenuButton asChild isActive={pathname === "/dashboard/uba" || pathname.startsWith("/dashboard/uba/")}>
                 <Link href="/dashboard/uba">
                   <School />
                   Univ. of Bamenda
@@ -123,7 +131,7 @@ export default function DashboardLayout({
               </SidebarMenuButton>
             </SidebarMenuItem>
              <SidebarMenuItem>
-              <SidebarMenuButton href="/dashboard/ub" asChild>
+              <SidebarMenuButton asChild isActive={pathname === "/dashboard/ub" || pathname.startsWith("/dashboard/ub/")}>
                 <Link href="/dashboard/ub">
                   <School />
                   Univ. of Buea
@@ -131,7 +139,7 @@ export default function DashboardLayout({
               </SidebarMenuButton>
             </SidebarMenuItem>
              <SidebarMenuItem>
-              <SidebarMenuButton href="/dashboard/ai-tutor" asChild>
+              <SidebarMenuButton asChild isActive={pathname === "/dashboard/ai-tutor" || pathname.startsWith("/dashboard/ai-tutor/")}>
                 <Link href="/dashboard/ai-tutor">
                   <Sparkles />
                   AI Tutor

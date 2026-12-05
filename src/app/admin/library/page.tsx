@@ -1,4 +1,4 @@
-import { AlertTriangle, FileText, FolderTree, HardDrive, Link2Off, FileQuestion, CheckCircle2 } from 'lucide-react';
+import { FileText, FolderTree, HardDrive, Link2Off, FileQuestion, CheckCircle2 } from 'lucide-react';
 import { PageHeader, Panel, StatCard } from '@/components/admin/AdminUi';
 import { buildLibraryReport } from '@/lib/library';
 
@@ -37,8 +37,6 @@ export default function LibraryPage() {
     .flatMap((c) => c.subjects.map((s) => ({ ...s, collection: c.label })))
     .filter((s) => s.files <= 2)
     .sort((a, b) => a.files - b.files);
-  const hasDuplicateALevel =
-    report.collections.some((c) => c.key === 'gce/alevel') && report.collections.some((c) => c.key === 'gce/A-Level');
   const maxFiles = Math.max(1, ...report.collections.map((c) => c.files));
 
   return (
@@ -53,23 +51,13 @@ export default function LibraryPage() {
         <StatCard label="Collections / subjects" value={`${report.collections.length} / ${subjectCount}`} icon={FolderTree} tone="violet" />
         <StatCard label="Total size" value={formatSize(report.totalSize)} icon={HardDrive} tone="slate" />
         <StatCard
-          label="Link problems"
-          value={report.broken.length}
-          hint={`${report.unlisted.length} file(s) not shown to students`}
+          label="Not shown to students"
+          value={report.unlisted.length}
+          hint={`${report.listedOnDashboard} of ${report.totalFiles} files appear on a dashboard page`}
           icon={Link2Off}
-          tone={report.broken.length ? 'rose' : 'green'}
+          tone={report.unlisted.length ? 'rose' : 'green'}
         />
       </div>
-
-      {hasDuplicateALevel && (
-        <div className="flex gap-3 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
-          <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
-          <p>
-            GCE A Level papers are split across two folders, <code>gce/alevel</code> and <code>gce/A-Level</code>. Consider
-            merging them into one folder and updating the paper list so future uploads go to the same place.
-          </p>
-        </div>
-      )}
 
       <Panel title="Collections" description="Number of papers, subjects and years covered in each folder.">
         <div className="space-y-4">
@@ -79,7 +67,7 @@ export default function LibraryPage() {
                 <div className="min-w-0">
                   <p className="font-semibold">{c.label}</p>
                   <p className="text-xs text-muted-foreground">
-                    <code>{c.key}</code> · {c.subjects.length} {c.subjects.length === 1 ? "subject" : "subjects"} · {formatSize(c.size)}
+                    <a href={c.href} className="text-primary hover:underline">{c.href}</a> · {c.subjects.length} {c.subjects.length === 1 ? "subject" : "subjects"} · {formatSize(c.size)}
                     {c.minYear && ` · ${c.minYear}–${c.maxYear}`}
                   </p>
                 </div>
@@ -112,16 +100,28 @@ export default function LibraryPage() {
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Panel
-          title="Broken links"
-          description="Papers listed on the student dashboard whose PDF file is missing. Students get an error when they open these."
-        >
-          <PathList paths={report.broken} empty="Every listed paper has a matching file." />
-        </Panel>
-        <Panel
           title="Files not shown to students"
-          description="PDFs on the server that are not in any dashboard paper list, so students cannot find them."
+          description="PDFs whose folder or file name does not follow the convention, so no dashboard page lists them. Rename or move them as shown in the guide."
         >
-          <PathList paths={report.unlisted} empty="Every file is listed on the dashboard." />
+          <PathList paths={report.unlisted} empty="Every PDF appears on a dashboard page." />
+        </Panel>
+        <Panel title="Where to put new papers" description="Pages are built from these folders in public/documents. Use lowercase names with hyphens.">
+          <ul className="space-y-2 text-xs">
+            {[
+              ['GCE O / A Level', 'gce/o-level/biology/2025-paper-1.pdf'],
+              ['GCE results', 'gce/results/2025-gce-ordinary-level.pdf'],
+              ['BAC / Probatoire', 'francophone/bac/mathematiques/2016-serie-c-e.pdf'],
+              ['BEPC', 'francophone/bepc/svt/2014-sujet-1.pdf'],
+              ['University of Buea', 'ub/fet-engineering-entrance/physics/2020.pdf'],
+              ['University of Bamenda', 'uba/enspb-entrance/official-notices/2026-first-year-entrance-decision.pdf'],
+              ['Both universities', 'shared/health-sciences-entrance/practice-questions/2021-….pdf'],
+            ].map(([what, example]) => (
+              <li key={what} className="flex flex-col gap-0.5 sm:flex-row sm:gap-3">
+                <span className="w-40 shrink-0 font-medium text-foreground">{what}</span>
+                <code className="break-all rounded bg-muted px-1.5 py-0.5">{example}</code>
+              </li>
+            ))}
+          </ul>
         </Panel>
       </div>
 

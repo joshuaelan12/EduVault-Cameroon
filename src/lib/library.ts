@@ -1,17 +1,12 @@
-import fs from 'node:fs';
-import path from 'node:path';
+import { allDocumentUrls, catalog } from '@/lib/catalog';
 
-// Builds a report of the past-question library at build time by reading the
-// PDF files in public/documents and the paper lists used by the student dashboard.
-
-const DOCS_ROOT = path.join(process.cwd(), 'public', 'documents');
-const DASHBOARD_ROOT = path.join(process.cwd(), 'src', 'app', 'dashboard');
-
-export type LibraryFile = { url: string; collection: string; subject: string; year: string | null; size: number };
+// Builds a report of the past-question library at build time from the same catalogue
+// the student dashboard uses, so the report always matches what students see.
 
 export type CollectionReport = {
   key: string;
   label: string;
+  href: string;
   files: number;
   size: number;
   subjects: { name: string; files: number; years: string[] }[];
@@ -24,95 +19,48 @@ export type LibraryReport = {
   totalSize: number;
   collections: CollectionReport[];
   listedOnDashboard: number;
-  broken: string[];
+  /** PDFs whose folder or file name does not follow the convention, so no page shows them. */
   unlisted: string[];
   generatedAt: string;
 };
 
-const LABELS: Record<string, string> = {
-  'gce/olevel': 'GCE O Level',
-  'gce/alevel': 'GCE A Level (alevel folder)',
-  'gce/A-Level': 'GCE A Level (A-Level folder)',
-  'francophone/francophone': 'Francophone (BAC, Probatoire, BEPC)',
-};
-
-function walk(dir: string): string[] {
-  if (!fs.existsSync(dir)) return [];
-  return fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
-    const full = path.join(dir, e.name);
-    return e.isDirectory() ? walk(full) : [full];
-  });
-}
-
-function parseYear(name: string): string | null {
-  const m = name.match(/(?:^|[^0-9])((?:19[89]|20[0-3])\d)(?![0-9])/);
-  return m ? m[1] : null;
-}
-
-function listedPaths(): string[] {
-  const out: string[] = [];
-  for (const file of walk(DASHBOARD_ROOT).filter((f) => f.endsWith('.tsx'))) {
-    const src = fs.readFileSync(file, 'utf8');
-    for (const m of src.matchAll(/filePath:\s*'([^']+)'/g)) out.push(m[1]);
-    for (const m of src.matchAll(/filePath:\s*"([^"]+)"/g)) out.push(m[1]);
-  }
-  return out;
-}
-
 export function buildLibraryReport(): LibraryReport {
-  const files: LibraryFile[] = walk(DOCS_ROOT)
-    .filter((f) => f.toLowerCase().endsWith('.pdf'))
-    .map((full) => {
-      const rel = path.relative(DOCS_ROOT, full).split(path.sep);
-      const collection = rel.slice(0, 2).join('/');
-      const subject = rel.length >= 4 ? rel[2] : 'General';
-      return {
-        url: `/documents/${rel.join('/')}`,
-        collection,
-        subject,
-        year: parseYear(rel[rel.length - 1]) ?? parseYear(rel.slice(2).join("/")),
-        size: fs.statSync(full).size,
-      };
-    });
+  const collections = catalog();
+  const shown = new Set(collections.flatMap((c) => c.papers.map((p) => p.url)));
+  const files = allDocumentUrls();
 
-  const byCollection = new Map<string, LibraryFile[]>();
-  for (const f of files) byCollection.set(f.collection, [...(byCollection.get(f.collection) ?? []), f]);
+  const report: CollectionReport[] = collections.map((c) => {
+    const subjects = new Map<string, { files: number; years: Set<string> }>();
+    for (const p of c.papers) {
+      const key = c.key === 'gce' ? `${p.subject} (${p.group})` : c.key === 'francophone' ? `${p.subject.replace(/ \(.*\)$/, '')} – ${p.group}` : p.subject;
+      const s = subjects.get(key) ?? { files: 0, years: new Set<string>() };
+      s.files += 1;
+      p.year.split('-').forEach((y) => s.years.add(y));
+      subjects.set(key, s);
+    }
+    const years = c.papers.flatMap((p) => p.year.split('-')).sort();
+    return {
+      key: c.key,
+      label: c.label,
+      href: c.href,
+      files: c.papers.length,
+      size: c.papers.reduce((sum, p) => sum + p.size, 0),
+      subjects: [...subjects.entries()]
+        .map(([name, s]) => ({ name, files: s.files, years: [...s.years].sort() }))
+        .sort((a, b) => b.files - a.files || a.name.localeCompare(b.name)),
+      minYear: years[0] ?? null,
+      maxYear: years[years.length - 1] ?? null,
+    };
+  });
 
-  const collections: CollectionReport[] = [...byCollection.entries()]
-    .map(([key, list]) => {
-      const subjects = new Map<string, LibraryFile[]>();
-      for (const f of list) subjects.set(f.subject, [...(subjects.get(f.subject) ?? []), f]);
-      const years = list.map((f) => f.year).filter((y): y is string => Boolean(y)).sort();
-      const [top, rest] = key.split('/');
-      return {
-        key,
-        label: LABELS[key] ?? `${top.toUpperCase()} – ${rest}`,
-        files: list.length,
-        size: list.reduce((s, f) => s + f.size, 0),
-        subjects: [...subjects.entries()]
-          .map(([name, sf]) => ({
-            name,
-            files: sf.length,
-            years: [...new Set(sf.map((f) => f.year).filter((y): y is string => Boolean(y)))].sort(),
-          }))
-          .sort((a, b) => b.files - a.files),
-        minYear: years[0] ?? null,
-        maxYear: years[years.length - 1] ?? null,
-      };
-    })
-    .sort((a, b) => b.files - a.files);
-
-  const listed = listedPaths();
-  const listedSet = new Set(listed);
-  const fileSet = new Set(files.map((f) => f.url));
-
+  // A shared file (e.g. health sciences practice questions) is counted once in the totals.
+  const sizes = new Map(collections.flatMap((c) => c.papers.map((p) => [p.url, p.size] as const)));
   return {
     totalFiles: files.length,
-    totalSize: files.reduce((s, f) => s + f.size, 0),
-    collections,
-    listedOnDashboard: listedSet.size,
-    broken: [...listedSet].filter((p) => !fileSet.has(p)).sort(),
-    unlisted: [...fileSet].filter((p) => !listedSet.has(p)).sort(),
+    totalSize: [...sizes.values()].reduce((a, b) => a + b, 0),
+    collections: report,
+    listedOnDashboard: shown.size,
+    unlisted: files.filter((f) => !shown.has(f)).sort(),
     generatedAt: new Date().toISOString(),
   };
 }
