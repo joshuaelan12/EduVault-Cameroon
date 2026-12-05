@@ -16,11 +16,11 @@ const faqs = [
   },
   {
     question: "How do I make the payment?",
-    answer: "After registering and logging in, you will be asked to enter your MTN or Orange Mobile Money number. We will send a prompt directly to your phone. Simply enter your Mobile Money PIN to confirm the 500 XAF payment — no screenshot or manual proof needed.",
+    answer: "After registering and logging in, click \"Pay 500 XAF\" on your dashboard. You will be taken to Fapshi's secure payment page, where you enter your MTN or Orange Mobile Money number and confirm with your PIN. You are then brought back to your dashboard — no screenshot or manual proof needed.",
   },
   {
     question: "How long does account activation take?",
-    answer: "Account activation is fully automatic. As soon as you confirm the Mobile Money payment on your phone, your account is activated instantly. No waiting, no admin review required.",
+    answer: "Account activation is fully automatic. As soon as your Mobile Money payment is confirmed, your account is activated, usually within a few seconds. No admin review required.",
   },
   {
     question: "Can I download questions on multiple devices?",
@@ -40,14 +40,15 @@ const faqSchema = {
 
 export default function Faq() {
   return (
-    <section id="faq" className="py-20 sm:py-24" aria-labelledby="faq-heading">
+    <section id="faq" className="scroll-mt-20 bg-secondary/50 py-20 sm:py-24" aria-labelledby="faq-heading">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema) }}
       />
       <div className="container mx-auto px-4">
         <div className="text-center mb-12">
-          <h2 id="faq-heading" className="text-3xl md:text-4xl font-bold tracking-tight">
+          <p className="text-sm font-semibold uppercase tracking-[0.2em] text-accent">FAQ</p>
+          <h2 id="faq-heading" className="mt-2 text-3xl md:text-4xl font-bold tracking-tight">
             Frequently Asked Questions
           </h2>
           <p className="text-lg text-muted-foreground mt-2 max-w-2xl mx-auto">
@@ -55,9 +56,9 @@ export default function Faq() {
           </p>
         </div>
         <div className="max-w-3xl mx-auto">
-          <Accordion type="single" collapsible className="w-full">
+          <Accordion type="single" collapsible className="w-full rounded-2xl border bg-card px-6 shadow-sm">
             {faqs.map((faq, index) => (
-              <AccordionItem key={index} value={`item-${index}`}>
+              <AccordionItem key={index} value={`item-${index}`} className={index === faqs.length - 1 ? "border-b-0" : ""}>
                 <AccordionTrigger className="text-lg text-left">{faq.question}</AccordionTrigger>
                 <AccordionContent className="text-base text-muted-foreground">
                   {faq.answer}

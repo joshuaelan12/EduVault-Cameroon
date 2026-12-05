@@ -1,49 +1,37 @@
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { BookOpen, GraduationCap, School } from "lucide-react";
+import Link from "next/link";
+import { ArrowRight } from "lucide-react";
+import { EXAMS } from "@/lib/exams";
+import ExamCard from "@/components/exams/ExamCard";
+import { Button } from "@/components/ui/button";
 
-const categories = [
-  {
-    title: "GCE Board",
-    description: "Past questions for O-Level and A-Level examinations.",
-    icon: <BookOpen className="w-8 h-8 text-primary" />,
-  },
-  {
-    title: "University of Buea",
-    description: "Entrance and course materials for UB students.",
-    icon: <School className="w-8 h-8 text-primary" />,
-  },
-  {
-    title: "University of Bamenda",
-    description: "Find resources for UBa entrance and degree programs.",
-    icon: <GraduationCap className="w-8 h-8 text-primary" />,
-  },
-];
+const FEATURED = ["gce-o-level", "gce-a-level", "baccalaureat", "university-of-buea", "university-of-bamenda", "concours"];
 
 export default function ExamCategories() {
+  const featured = FEATURED.map((slug) => EXAMS.find((e) => e.slug === slug)!).filter(Boolean);
+
   return (
-    <section id="exams" className="py-20 sm:py-24" aria-labelledby="exams-heading">
-      <div className="container mx-auto px-4">
-        <div className="text-center mb-12">
-          <h2 id="exams-heading" className="text-3xl md:text-4xl font-bold tracking-tight">
-            Comprehensive Exam Coverage
-          </h2>
-          <p className="text-lg text-muted-foreground mt-2 max-w-2xl mx-auto">
-            We gather past questions from major examination bodies across Cameroon.
-          </p>
+    <section id="exams" className="scroll-mt-20 py-20 sm:py-24" aria-labelledby="exams-heading">
+      <div className="container">
+        <div className="mb-12 flex flex-col items-start justify-between gap-4 md:flex-row md:items-end">
+          <div>
+            <p className="text-sm font-semibold uppercase tracking-[0.2em] text-accent">Exam guides</p>
+            <h2 id="exams-heading" className="mt-2 text-3xl font-bold tracking-tight md:text-4xl">
+              Know your exam before you write it
+            </h2>
+            <p className="mt-3 max-w-2xl text-lg text-muted-foreground">
+              Free, detailed guides on the history, structure, grading and calendar of Cameroon&apos;s major exams – plus
+              the past questions to practise with.
+            </p>
+          </div>
+          <Button variant="outline" asChild>
+            <Link href="/exams">
+              All {EXAMS.length} exam guides <ArrowRight className="ml-2 h-4 w-4" />
+            </Link>
+          </Button>
         </div>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-          {categories.map((category) => (
-            <Card key={category.title} className="bg-card/50 hover:shadow-lg transition-shadow duration-300">
-              <CardHeader className="flex flex-row items-center gap-4 pb-4">
-                <div className="bg-primary/10 p-3 rounded-full" aria-hidden="true">
-                  {category.icon}
-                </div>
-                <CardTitle className="text-xl">{category.title}</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <p className="text-muted-foreground">{category.description}</p>
-              </CardContent>
-            </Card>
+        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          {featured.map((exam) => (
+            <ExamCard key={exam.slug} exam={exam} />
           ))}
         </div>
       </div>

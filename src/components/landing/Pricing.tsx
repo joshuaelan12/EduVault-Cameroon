@@ -1,13 +1,14 @@
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
-import { Check } from "lucide-react";
+import { Check, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 
 const features = [
   "Lifetime access to all documents",
   "Unlimited downloads",
-  "All exam types and subjects",
+  "GCE, BAC, BEPC, university & concours papers",
   "Regular updates with new papers",
+  "AI Tutor to explain difficult questions",
+  "Works on phone, tablet and computer",
 ];
 
 const productSchema = {
@@ -28,49 +29,50 @@ const productSchema = {
 
 export default function Pricing() {
   return (
-    <section id="pricing" className="py-20 sm:py-24 bg-primary/5" aria-labelledby="pricing-heading">
+    <section id="pricing" className="scroll-mt-20 py-20 sm:py-24" aria-labelledby="pricing-heading">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(productSchema) }}
       />
-      <div className="container mx-auto px-4">
-        <div className="text-center mb-10">
-          <h2 id="pricing-heading" className="text-3xl md:text-4xl font-bold tracking-tight">
-            Simple, Transparent Pricing
+      <div className="container">
+        <div className="mb-12 text-center">
+          <p className="text-sm font-semibold uppercase tracking-[0.2em] text-accent">Pricing</p>
+          <h2 id="pricing-heading" className="mt-2 text-3xl font-bold tracking-tight md:text-4xl">
+            Simple, transparent pricing
           </h2>
-          <p className="text-lg text-muted-foreground mt-2 max-w-2xl mx-auto">
+          <p className="mx-auto mt-3 max-w-2xl text-lg text-muted-foreground">
             One payment, lifetime access. No subscriptions, no hidden costs.
           </p>
         </div>
-        <div className="flex flex-col items-center">
-          <Card className="w-full max-w-md shadow-xl border-primary/20">
-            <CardHeader className="text-center">
-              <CardTitle className="text-3xl font-bold">One-Time Activation</CardTitle>
-              <CardDescription className="text-lg text-muted-foreground pt-2">
-                Get unlimited access to our entire library.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="flex flex-col items-center">
-              <div className="my-4 text-center" aria-label="Price: 500 XAF one-time">
-                <span className="text-5xl font-extrabold">500</span>
-                <span className="text-xl font-medium text-muted-foreground"> XAF</span>
-                <p className="text-sm text-muted-foreground mt-1">one-time payment</p>
-              </div>
-              <ul className="space-y-3 mt-6 w-full" aria-label="What's included">
-                {features.map((feature, index) => (
-                  <li key={index} className="flex items-center">
-                    <Check className="h-5 w-5 text-green-500 mr-3" aria-hidden="true" />
-                    <span>{feature}</span>
-                  </li>
-                ))}
-              </ul>
-            </CardContent>
-            <CardFooter>
-              <Button size="lg" className="w-full bg-accent hover:bg-accent/90 text-accent-foreground" asChild>
-                <Link href="/register">Get Lifetime Access – 500 XAF</Link>
-              </Button>
-            </CardFooter>
-          </Card>
+        <div className="mx-auto grid max-w-4xl overflow-hidden rounded-3xl border bg-card shadow-2xl md:grid-cols-5">
+          <div className="relative flex flex-col justify-center overflow-hidden bg-gradient-to-br from-primary via-blue-900 to-slate-950 p-10 text-center text-white md:col-span-2">
+            <div className="absolute -right-10 -top-10 h-40 w-40 rounded-full bg-accent/30 blur-2xl" aria-hidden="true" />
+            <p className="relative text-sm font-semibold uppercase tracking-widest text-white/70">One-time activation</p>
+            <div className="relative my-4" aria-label="Price: 500 XAF one-time">
+              <span className="text-7xl font-extrabold">500</span>
+              <span className="ml-1 text-2xl font-medium text-white/70">XAF</span>
+            </div>
+            <p className="relative text-white/80">Pay once. Use forever.</p>
+            <p className="relative mt-6 flex items-center justify-center gap-2 text-xs text-white/70">
+              <ShieldCheck className="h-4 w-4" aria-hidden="true" /> Secure MTN &amp; Orange MoMo via Fapshi
+            </p>
+          </div>
+          <div className="p-10 md:col-span-3">
+            <h3 className="text-xl font-bold">Everything included</h3>
+            <ul className="mt-6 space-y-3" aria-label="What's included">
+              {features.map((feature) => (
+                <li key={feature} className="flex items-start gap-3">
+                  <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-green-100 text-green-700">
+                    <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                  </span>
+                  <span>{feature}</span>
+                </li>
+              ))}
+            </ul>
+            <Button size="lg" className="mt-8 h-12 w-full bg-accent text-base text-accent-foreground hover:bg-accent/90" asChild>
+              <Link href="/register">Get lifetime access – 500 XAF</Link>
+            </Button>
+          </div>
         </div>
       </div>
     </section>

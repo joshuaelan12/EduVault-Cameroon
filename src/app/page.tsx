@@ -1,9 +1,15 @@
 import type { Metadata } from 'next';
+import Campuses from "@/components/landing/Campuses";
 import Contact from "@/components/landing/Contact";
+import CtaBanner from "@/components/landing/CtaBanner";
 import ExamCategories from "@/components/landing/ExamCategories";
 import Faq from "@/components/landing/Faq";
+import Features from "@/components/landing/Features";
 import Hero from "@/components/landing/Hero";
+import HowItWorks from "@/components/landing/HowItWorks";
 import Pricing from "@/components/landing/Pricing";
+import Stats from "@/components/landing/Stats";
+import StudyTipsTeaser from "@/components/landing/StudyTipsTeaser";
 
 export const metadata: Metadata = {
   title: 'Cameroon Past Questions – GCE & University Exam Papers',
@@ -55,10 +61,16 @@ export default function Home() {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(websiteSchema) }}
       />
       <Hero />
+      <Stats />
       <ExamCategories />
+      <HowItWorks />
+      <Features />
+      <Campuses />
+      <StudyTipsTeaser />
       <Pricing />
       <Faq />
       <Contact />
+      <CtaBanner />
     </>
   );
 }

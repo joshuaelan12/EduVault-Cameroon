@@ -3,10 +3,11 @@ import { Mail, Phone } from "lucide-react";
 
 export default function Contact() {
   return (
-    <section id="contact" className="py-20 sm:py-24 bg-primary/5" aria-labelledby="contact-heading">
+    <section id="contact" className="scroll-mt-20 py-20 sm:py-24" aria-labelledby="contact-heading">
       <div className="container mx-auto px-4">
         <div className="text-center mb-12">
-          <h2 id="contact-heading" className="text-3xl md:text-4xl font-bold tracking-tight">
+          <p className="text-sm font-semibold uppercase tracking-[0.2em] text-accent">Contact</p>
+          <h2 id="contact-heading" className="mt-2 text-3xl md:text-4xl font-bold tracking-tight">
             Get In Touch
           </h2>
           <p className="text-lg text-muted-foreground mt-2 max-w-2xl mx-auto">
@@ -14,7 +15,7 @@ export default function Contact() {
           </p>
         </div>
         <div className="max-w-3xl mx-auto grid grid-cols-1 md:grid-cols-2 gap-8">
-          <Card className="bg-card/50">
+          <Card className="rounded-2xl shadow-sm transition hover:-translate-y-1 hover:shadow-lg">
             <CardHeader className="flex flex-row items-center gap-4 pb-2">
               <Mail className="w-6 h-6 text-primary" aria-hidden="true" />
               <CardTitle className="text-xl">Email Us</CardTitle>
@@ -26,7 +27,7 @@ export default function Contact() {
               </a>
             </CardContent>
           </Card>
-          <Card className="bg-card/50">
+          <Card className="rounded-2xl shadow-sm transition hover:-translate-y-1 hover:shadow-lg">
             <CardHeader className="flex flex-row items-center gap-4 pb-2">
               <Phone className="w-6 h-6 text-primary" aria-hidden="true" />
               <CardTitle className="text-xl">WhatsApp Us</CardTitle>
