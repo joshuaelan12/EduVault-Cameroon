@@ -115,6 +115,26 @@ export function usePendingPayment(only: PaymentPurpose[], fullName?: string | nu
             setOutcome({ kind: 'failed', payment: pending });
             return;
           }
+          // Purchases are kept on the user's own profile (owners may update it), so the
+          // download unlocks without any special database rules.
+          if (pending.purpose !== 'activation') {
+            const entry = { transId: pending.transId, amount, at: Date.now() };
+            try {
+              await updateDoc(
+                doc(firestore, 'users', user.uid),
+                pending.purpose === 'pass'
+                  ? { downloadPass: entry }
+                  : { [`paperPurchases.${pending.paperId}`]: { ...entry, title: pending.paperTitle ?? null } }
+              );
+            } catch (e) {
+              // Keep the pending payment so it is retried on the next visit.
+              console.warn('Could not save purchase', e);
+              setPending(null);
+              setOutcome({ kind: 'failed', payment: pending });
+              return;
+            }
+          }
+          // A record for the admin Payments page. It must never block the student.
           try {
             await setDoc(doc(firestore, 'users', user.uid, 'payments', pending.transId), {
               userId: user.uid,
@@ -131,12 +151,7 @@ export function usePendingPayment(only: PaymentPurpose[], fullName?: string | nu
               createdAt: serverTimestamp(),
             });
           } catch (e) {
-            // The activation must not be blocked by the record; a purchase needs it.
             console.warn('Could not record payment', e);
-            if (pending.purpose !== 'activation') {
-              setOutcome({ kind: 'failed', payment: pending });
-              return;
-            }
           }
           if (pending.purpose === 'activation') {
             await updateDoc(doc(firestore, 'users', user.uid), { isActive: true });

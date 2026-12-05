@@ -60,7 +60,7 @@ function BuyOption({
 
 export default function PaperViewer({ paper }: { paper: ViewerPaper }) {
   const { toast } = useToast();
-  const ent = useEntitlements();
+  const ent = useEntitlements(paper.id);
   const { start, starting } = useStartPayment();
   const [buyOpen, setBuyOpen] = useState(false);
   const [downloading, setDownloading] = useState(false);

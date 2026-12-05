@@ -22,7 +22,7 @@ export default function DownloadsPage() {
     }
   }
 
-  const purchases = [...ent.purchases].sort((a, b) => String(a.paperTitle ?? '').localeCompare(String(b.paperTitle ?? '')));
+  const purchases = [...ent.purchases].sort((a, b) => (b.at ?? 0) - (a.at ?? 0));
 
   return (
     <div className="space-y-6">
@@ -99,12 +99,12 @@ export default function DownloadsPage() {
         ) : (
           <ul className="divide-y">
             {purchases.map((p) => (
-              <li key={p.id} className="flex items-center justify-between gap-3 px-5 py-3">
+              <li key={p.paperId} className="flex items-center justify-between gap-3 px-5 py-3">
                 <div className="flex min-w-0 items-center gap-3">
                   <FileText className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden="true" />
                   <div className="min-w-0">
-                    <p className="truncate font-medium">{p.paperTitle || p.paperId}</p>
-                    <p className="text-xs text-muted-foreground">Bought {formatDate(p.createdAt)}</p>
+                    <p className="truncate font-medium">{p.title || p.paperId}</p>
+                    <p className="text-xs text-muted-foreground">{p.at ? `Bought ${formatDate(new Date(p.at))}` : 'Bought'}</p>
                   </div>
                 </div>
                 <Button variant="outline" size="sm" asChild>

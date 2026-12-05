@@ -9,6 +9,8 @@ export async function GET(req: NextRequest) {
   // Optional: the Firebase UID the payment should belong to. When given, the
   // response says whether Fapshi's record matches it (used by the admin panel).
   const uid = req.nextUrl.searchParams.get('uid');
+  // Optional: the paper a single-paper purchase should be for (sent to Fapshi as userId).
+  const paperId = req.nextUrl.searchParams.get('paperId');
   if (!transId) {
     return NextResponse.json({ error: 'transId is required' }, { status: 400 });
   }
@@ -28,6 +30,7 @@ export async function GET(req: NextRequest) {
       medium: data.medium ?? null,
       dateConfirmed: data.dateConfirmed ?? null,
       ...(uid ? { matchesUser: data.externalId === uid } : {}),
+      ...(paperId ? { matchesPaper: data.userId ? data.userId === paperId : null } : {}),
     });
   } catch (err: any) {
     return NextResponse.json({ error: err.message }, { status: 500 });

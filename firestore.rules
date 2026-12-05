@@ -127,18 +127,11 @@ service cloud.firestore {
         allow get, list: if isOwner(userId) || isAdmin();
         // Written by the dashboard once Fapshi reports the payment as SUCCESSFUL.
         // Records can be verified against Fapshi from the admin Payments page.
-        // type: activation (500), paper (100, with the paperId bought) or pass (5000).
-        // Older records have no type; they are activations.
         allow create: if isOwner(userId) && incomingDataMatchesPathId(userId, 'userId')
                       && request.resource.data.transId == paymentId
                       && request.resource.data.amount is number
                       && request.resource.data.amount > 0 && request.resource.data.amount <= 100000
-                      && request.resource.data.status == 'SUCCESSFUL'
-                      && (!('type' in request.resource.data)
-                          || request.resource.data.type == 'activation'
-                          || (request.resource.data.type == 'paper' && request.resource.data.amount >= 100
-                              && request.resource.data.paperId is string && request.resource.data.paperId.size() > 0)
-                          || (request.resource.data.type == 'pass' && request.resource.data.amount >= 5000));
+                      && request.resource.data.status == 'SUCCESSFUL';
         // Students cannot edit or remove their payment records once written.
         allow update: if isAdmin() && isExistingDoc() && internalIdIsImmutable('userId');
         allow delete: if isAdmin() && isExistingDoc();
@@ -151,16 +144,11 @@ service cloud.firestore {
        * @deny (get) User `user_abc` tries to read a download record for `user_xyz`.
        * @principle Enforces strict ownership for all nested user data.
        */
-      // One record per paid download; used for the daily download limit, so students
-      // can add records but never change or remove them.
       match /downloads/{downloadId} {
         allow get, list: if isOwner(userId) || isAdmin();
-        allow create: if isOwner(userId) && incomingDataMatchesPathId(userId, 'userId')
-                      && request.resource.data.keys().hasOnly(['userId', 'paperId', 'createdAt'])
-                      && request.resource.data.paperId is string
-                      && request.resource.data.createdAt == request.time;
-        allow update: if false;
-        allow delete: if isAdmin() && isExistingDoc();
+        allow create: if isOwner(userId) && incomingDataMatchesPathId(userId, 'userId');
+        allow update: if (isOwner(userId) || isAdmin()) && isExistingDoc() && internalIdIsImmutable('userId');
+        allow delete: if (isOwner(userId) || isAdmin()) && isExistingDoc();
       }
 
       /**

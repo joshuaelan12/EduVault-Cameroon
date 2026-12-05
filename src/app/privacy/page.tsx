@@ -43,8 +43,8 @@ const sections: LegalSection[] = [
           your Mobile Money PIN.
         </p>
         <p>
-          <strong>When you download a paid paper:</strong> we record which paper you downloaded and when, to apply the daily
-          download limit.
+          <strong>When you download a paid paper:</strong> we count how many papers you download each day, to apply the daily
+          download limit, and keep a list of the papers you bought.
         </p>
         <p>
           <strong>When you use the AI Tutor:</strong> the question you type is sent to Google’s AI service to generate an

@@ -40,6 +40,8 @@ export async function POST(req: NextRequest) {
       externalId: uid, // read back from payment-status to check who paid
     };
     if (email) body.email = email;
+    // Fapshi stores this with the transaction, so a purchase can be checked against the paper.
+    if (purpose === 'paper' && paperId.length <= 100) body.userId = paperId;
 
     const res = await fetch(`${BASE_URL}/initiate-pay`, {
       method: 'POST',
