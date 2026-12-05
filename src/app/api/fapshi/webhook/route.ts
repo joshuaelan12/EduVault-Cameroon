@@ -17,13 +17,14 @@ function getDb() {
 export async function POST(req: NextRequest) {
   try {
     const payload = await req.json();
-    const { transId, userId } = payload;
+    const { transId } = payload;
 
-    if (!transId || !userId) {
-      return NextResponse.json({ error: 'Missing transId or userId' }, { status: 400 });
+    if (!transId) {
+      return NextResponse.json({ error: 'Missing transId' }, { status: 400 });
     }
 
-    // Verify the payment is genuinely successful with Fapshi before activating
+    // Verify the payment with Fapshi and derive userId from the transaction record
+    // (never trust userId from the webhook payload — always read it from the authoritative source)
     const statusRes = await fetch(`${BASE_URL}/payment-status/${transId}`, {
       headers: { apiuser: API_USER, apikey: API_KEY },
     });
@@ -33,7 +34,17 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ received: true, activated: false });
     }
 
-    // Activate user — allowed by Firestore rules (one-way isActive: false → true)
+    // externalId is what we passed at initiation (the user's Firebase UID)
+    const userId = statusData.externalId;
+    if (!userId) {
+      console.error(`[Fapshi] No externalId on transaction ${transId}`);
+      return NextResponse.json({ received: true, activated: false });
+    }
+
+    // NOTE: This webhook uses the Firebase Client SDK (no service account configured).
+    // The Firestore write requires Firebase Admin SDK to bypass security rules.
+    // Until FIREBASE_SERVICE_ACCOUNT is configured and firebase-admin is installed,
+    // activation happens via the client-side polling in the dashboard page instead.
     const db = getDb();
     await updateDoc(doc(db, 'users', userId), { isActive: true });
 

@@ -3,7 +3,6 @@ import { NextRequest, NextResponse } from 'next/server';
 const BASE_URL = process.env.FAPSHI_BASE_URL || 'https://sandbox.fapshi.com';
 const API_USER = process.env.FAPSHI_API_USER!;
 const API_KEY  = process.env.FAPSHI_API_KEY!;
-const APP_URL  = process.env.NEXT_PUBLIC_APP_URL || 'https://cameroonpastquestions.com';
 
 export async function POST(req: NextRequest) {
   try {
@@ -13,15 +12,19 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'uid and phone are required' }, { status: 400 });
     }
 
-    // Normalise phone → 237XXXXXXXXX
+    // Normalise phone → 237XXXXXXXXX (Cameroon country code + 9 digits = 12 total)
     const digits = phone.replace(/\D/g, '');
-    const formatted = digits.startsWith('237') ? digits : `237${digits}`;
+    const local = digits.startsWith('237') ? digits.slice(3) : digits;
 
-    if (formatted.length < 11 || formatted.length > 12) {
-      return NextResponse.json({ error: 'Invalid phone number' }, { status: 400 });
+    // Cameroon mobile numbers start with 6 (MTN/Orange) and are exactly 9 digits
+    if (local.length !== 9 || !local.startsWith('6')) {
+      return NextResponse.json({ error: 'Invalid phone number. Enter a valid MTN or Orange number (e.g. 677123456)' }, { status: 400 });
     }
+    const formatted = `237${local}`;
 
-    const res = await fetch(`${BASE_URL}/initiate-pay`, {
+    // direct-pay sends a USSD push to the user's handset instead of returning a hosted checkout link.
+    // webhookUrl must be configured in the Fapshi dashboard, not sent per-request.
+    const res = await fetch(`${BASE_URL}/direct-pay`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -32,9 +35,7 @@ export async function POST(req: NextRequest) {
         amount: 500,
         phone: formatted,
         message: 'EduVault Cameroon - Account Activation',
-        redirectUrl: `${APP_URL}/dashboard`,
-        webhookUrl: `${APP_URL}/api/fapshi/webhook`,
-        userId: uid,
+        externalId: uid,
       }),
     });
 
@@ -47,7 +48,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    return NextResponse.json({ link: data.link, transId: data.transId });
+    return NextResponse.json({ transId: data.transId });
   } catch (err: any) {
     return NextResponse.json({ error: err.message || 'Server error' }, { status: 500 });
   }

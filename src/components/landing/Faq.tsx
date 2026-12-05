@@ -1,4 +1,3 @@
-
 import {
   Accordion,
   AccordionContent,
@@ -17,11 +16,11 @@ const faqs = [
   },
   {
     question: "How do I make the payment?",
-    answer: "After registering, you will be prompted to make the payment. You can pay using mobile money (MTN or Orange) and upload a screenshot of your transaction as proof. Our team will then verify your payment and activate your account.",
+    answer: "After registering and logging in, you will be asked to enter your MTN or Orange Mobile Money number. We will send a prompt directly to your phone. Simply enter your Mobile Money PIN to confirm the 500 XAF payment — no screenshot or manual proof needed.",
   },
   {
     question: "How long does account activation take?",
-    answer: "Once you upload your payment proof, our admin team will review it. Account activation is typically completed within 24 hours. You will receive an email notification once your account is active.",
+    answer: "Account activation is fully automatic. As soon as you confirm the Mobile Money payment on your phone, your account is activated instantly. No waiting, no admin review required.",
   },
   {
     question: "Can I download questions on multiple devices?",
@@ -29,16 +28,30 @@ const faqs = [
   },
 ];
 
+const faqSchema = {
+  '@context': 'https://schema.org',
+  '@type': 'FAQPage',
+  mainEntity: faqs.map((faq) => ({
+    '@type': 'Question',
+    name: faq.question,
+    acceptedAnswer: { '@type': 'Answer', text: faq.answer },
+  })),
+};
+
 export default function Faq() {
   return (
-    <section id="faq" className="py-20 sm:py-24">
+    <section id="faq" className="py-20 sm:py-24" aria-labelledby="faq-heading">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema) }}
+      />
       <div className="container mx-auto px-4">
         <div className="text-center mb-12">
-          <h2 className="text-3xl md:text-4xl font-bold tracking-tight">
+          <h2 id="faq-heading" className="text-3xl md:text-4xl font-bold tracking-tight">
             Frequently Asked Questions
           </h2>
           <p className="text-lg text-muted-foreground mt-2 max-w-2xl mx-auto">
-            Have questions? We have answers. If you can't find what you're looking for, feel free to contact us.
+            Have questions? We have answers. If you can&apos;t find what you&apos;re looking for, feel free to contact us.
           </p>
         </div>
         <div className="max-w-3xl mx-auto">

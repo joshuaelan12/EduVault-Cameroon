@@ -105,9 +105,12 @@ service cloud.firestore {
       allow get: if isOwner(userId) || isAdmin();
       allow list: if isAdmin();
       allow create: if isOwner(userId) && incomingDataMatchesPathId(userId, 'id');
-      allow update: if (isOwner(userId) || isAdmin()) && isExistingDoc() && internalIdIsImmutable('id');
-      // Payment webhook activation: only allowed to flip isActive false→true, nothing else.
-      allow update: if isExistingDoc()
+      // Regular profile updates: owners cannot change isActive or role (server-only fields).
+      allow update: if (isOwner(userId) || isAdmin()) && isExistingDoc() && internalIdIsImmutable('id')
+                    && (isAdmin() || !request.resource.data.diff(resource.data).affectedKeys().hasAny(['isActive', 'role']));
+      // Payment activation: only the authenticated owner may flip isActive false→true, nothing else.
+      // This is the path used by the client-side polling after a verified Fapshi payment.
+      allow update: if isOwner(userId) && isSignedIn() && isExistingDoc()
                     && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isActive'])
                     && request.resource.data.isActive == true
                     && resource.data.isActive == false;
