@@ -6,10 +6,8 @@ import { useEffect, useState } from 'react';
 import { doc, updateDoc } from 'firebase/firestore';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
-import { GraduationCap, LogOut, Wallet, Loader2, CheckCircle, Phone } from 'lucide-react';
+import { GraduationCap, LogOut, Wallet, Loader2, CheckCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import Link from 'next/link';
 import { signOut } from 'firebase/auth';
 import { Announcements } from '@/components/dashboard/Announcements';
@@ -31,9 +29,21 @@ function ActivationPage() {
     const firestore = useFirestore();
     const router = useRouter();
     const { toast } = useToast();
-    const [phone, setPhone] = useState('');
     const [status, setStatus] = useState<'idle' | 'loading' | 'pending'>('idle');
     const [transId, setTransId] = useState<string | null>(null);
+
+    // When the user returns from Fapshi's checkout page, resume checking the
+    // transaction (Fapshi appends transId to the redirect URL; localStorage is a fallback).
+    useEffect(() => {
+        if (!user) return;
+        const fromUrl = new URLSearchParams(window.location.search).get('transId');
+        const stored = localStorage.getItem(`fapshi_transId_${user.uid}`);
+        const id = fromUrl || stored;
+        if (id) {
+            setTransId(id);
+            setStatus('pending');
+        }
+    }, [user]);
 
     const handleLogout = () => {
         signOut(auth);
@@ -50,9 +60,16 @@ function ActivationPage() {
                 const data = await res.json();
                 if (data.status === 'SUCCESSFUL') {
                     clearInterval(interval);
+                    localStorage.removeItem(`fapshi_transId_${user.uid}`);
                     // User is authenticated — existing Firestore rules allow owner to update their doc
                     await updateDoc(doc(firestore, 'users', user.uid), { isActive: true });
                     // Dashboard auto-refreshes via the real-time Firestore listener in the layout
+                } else if (data.status === 'FAILED' || data.status === 'EXPIRED') {
+                    clearInterval(interval);
+                    localStorage.removeItem(`fapshi_transId_${user.uid}`);
+                    setStatus('idle');
+                    setTransId(null);
+                    toast({ variant: 'destructive', title: 'Payment not completed', description: 'Your payment failed or expired. Please try again.' });
                 }
             } catch {
                 // Keep polling silently on transient errors
@@ -60,24 +77,22 @@ function ActivationPage() {
         }, 5000);
 
         return () => clearInterval(interval);
-    }, [status, transId, user, firestore]);
+    }, [status, transId, user, firestore, toast]);
 
     const handlePay = async () => {
-        if (!phone.trim()) {
-            toast({ variant: 'destructive', title: 'Enter your Mobile Money number' });
-            return;
-        }
+        if (!user) return;
         setStatus('loading');
         try {
             const res = await fetch('/api/fapshi/initiate', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ uid: user?.uid, phone }),
+                body: JSON.stringify({ uid: user.uid, email: user.email }),
             });
             const data = await res.json();
             if (!res.ok) throw new Error(data.error || 'Payment failed');
-            setTransId(data.transId);
-            setStatus('pending');
+            if (data.transId) localStorage.setItem(`fapshi_transId_${user.uid}`, data.transId);
+            // Send the user to Fapshi's hosted checkout page
+            window.location.href = data.link;
         } catch (err: any) {
             toast({ variant: 'destructive', title: 'Payment Error', description: err.message });
             setStatus('idle');
@@ -92,14 +107,14 @@ function ActivationPage() {
                         <div className="flex justify-center mb-2">
                             <CheckCircle className="w-12 h-12 text-green-500" />
                         </div>
-                        <CardTitle>Payment Request Sent!</CardTitle>
+                        <CardTitle>Checking Your Payment</CardTitle>
                         <CardDescription>
-                            A Mobile Money prompt has been sent to <strong>{phone}</strong>.
+                            We are confirming your payment with Fapshi.
                         </CardDescription>
                     </CardHeader>
                     <CardContent className="space-y-4">
                         <div className="rounded-lg border bg-muted p-4 text-sm text-muted-foreground space-y-2">
-                            <p>1. Open the Mobile Money prompt on your phone.</p>
+                            <p>1. If you have not yet confirmed, check your phone for the Mobile Money prompt.</p>
                             <p>2. Enter your PIN to confirm the <strong>500 XAF</strong> payment.</p>
                             <p>3. Your account will activate <strong>automatically</strong> — no action needed here.</p>
                         </div>
@@ -109,7 +124,11 @@ function ActivationPage() {
                         </div>
                     </CardContent>
                     <CardFooter className="flex gap-2">
-                        <Button variant="outline" className="flex-1" onClick={() => setStatus('idle')}>
+                        <Button variant="outline" className="flex-1" onClick={() => {
+                            if (user) localStorage.removeItem(`fapshi_transId_${user.uid}`);
+                            setTransId(null);
+                            setStatus('idle');
+                        }}>
                             Try Again
                         </Button>
                         <Button variant="outline" className="flex-1" onClick={handleLogout}>
@@ -139,24 +158,9 @@ function ActivationPage() {
                         <p className="text-sm text-muted-foreground">One-Time Activation Fee</p>
                         <p className="text-4xl font-bold">500 XAF</p>
                     </div>
-                    <div className="space-y-3">
-                        <Label htmlFor="phone" className="flex items-center gap-2">
-                            <Phone className="w-4 h-4" />
-                            MTN / Orange Mobile Money Number
-                        </Label>
-                        <Input
-                            id="phone"
-                            type="tel"
-                            placeholder="e.g. 677 123 456"
-                            value={phone}
-                            onChange={e => setPhone(e.target.value)}
-                            onKeyDown={e => e.key === 'Enter' && handlePay()}
-                            disabled={status === 'loading'}
-                        />
-                        <p className="text-xs text-muted-foreground">
-                            Enter your Cameroon Mobile Money number. You will receive a prompt on your phone to confirm.
-                        </p>
-                    </div>
+                    <p className="text-sm text-muted-foreground text-center">
+                        You will be taken to Fapshi's secure payment page to pay with MTN or Orange Mobile Money.
+                    </p>
                     <Button
                         className="w-full bg-green-600 hover:bg-green-700 text-white font-bold"
                         onClick={handlePay}
@@ -167,7 +171,7 @@ function ActivationPage() {
                         ) : (
                             <Wallet className="mr-2 h-5 w-5" />
                         )}
-                        {status === 'loading' ? 'Sending request…' : 'Pay 500 XAF'}
+                        {status === 'loading' ? 'Redirecting to payment…' : 'Pay 500 XAF'}
                     </Button>
                 </CardContent>
                 <CardFooter>

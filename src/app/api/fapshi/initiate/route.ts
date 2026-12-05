@@ -3,56 +3,46 @@ import { NextRequest, NextResponse } from 'next/server';
 const BASE_URL = process.env.FAPSHI_BASE_URL || 'https://sandbox.fapshi.com';
 const API_USER = process.env.FAPSHI_API_USER!;
 const API_KEY  = process.env.FAPSHI_API_KEY!;
+const APP_URL  = process.env.NEXT_PUBLIC_APP_URL || 'https://cameroonpastquestions.com';
 
 export async function POST(req: NextRequest) {
   try {
-    const { uid, phone } = await req.json();
+    const { uid, email } = await req.json();
 
-    if (!uid || !phone) {
-      return NextResponse.json({ error: 'uid and phone are required' }, { status: 400 });
+    if (!uid) {
+      return NextResponse.json({ error: 'uid is required' }, { status: 400 });
     }
 
-    // Normalise phone → 9-digit local number (6XXXXXXXX).
-    // Accepts input like "677 12 34 56", "+237677123456" or "00237677123456".
-    let local = String(phone).replace(/\D/g, '');
-    if (local.startsWith('00237')) local = local.slice(5);
-    else if (local.startsWith('237') && local.length === 12) local = local.slice(3);
+    // initiate-pay returns a hosted Fapshi checkout link. The user enters their
+    // MTN/Orange number on Fapshi's page, so no phone validation is needed here.
+    const body: Record<string, unknown> = {
+      amount: 500,
+      message: 'EduVault Cameroon - Account Activation',
+      redirectUrl: `${APP_URL}/dashboard`,
+      externalId: uid, // read back from payment-status to identify the user
+    };
+    if (email) body.email = email;
 
-    // Cameroon mobile numbers start with 6 (MTN/Orange) and are exactly 9 digits
-    if (local.length !== 9 || !local.startsWith('6')) {
-      return NextResponse.json({ error: 'Invalid phone number. Enter a valid MTN or Orange number (e.g. 677123456)' }, { status: 400 });
-    }
-    // Fapshi expects the local 9-digit format without the 237 country code;
-    // sending 237XXXXXXXXX makes Fapshi reject the number as not MTN/Orange.
-    const formatted = local;
-
-    // direct-pay sends a USSD push to the user's handset instead of returning a hosted checkout link.
-    // webhookUrl must be configured in the Fapshi dashboard, not sent per-request.
-    const res = await fetch(`${BASE_URL}/direct-pay`, {
+    const res = await fetch(`${BASE_URL}/initiate-pay`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         apiuser: API_USER,
         apikey: API_KEY,
       },
-      body: JSON.stringify({
-        amount: 500,
-        phone: formatted,
-        message: 'EduVault Cameroon - Account Activation',
-        externalId: uid,
-      }),
+      body: JSON.stringify(body),
     });
 
     const data = await res.json();
 
-    if (!res.ok) {
+    if (!res.ok || !data.link) {
       return NextResponse.json(
         { error: data.message || 'Payment initiation failed' },
-        { status: res.status }
+        { status: res.ok ? 502 : res.status }
       );
     }
 
-    return NextResponse.json({ transId: data.transId });
+    return NextResponse.json({ link: data.link, transId: data.transId });
   } catch (err: any) {
     return NextResponse.json({ error: err.message || 'Server error' }, { status: 500 });
   }
