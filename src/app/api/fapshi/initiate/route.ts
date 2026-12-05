@@ -12,15 +12,19 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'uid and phone are required' }, { status: 400 });
     }
 
-    // Normalise phone → 237XXXXXXXXX (Cameroon country code + 9 digits = 12 total)
-    const digits = phone.replace(/\D/g, '');
-    const local = digits.startsWith('237') ? digits.slice(3) : digits;
+    // Normalise phone → 9-digit local number (6XXXXXXXX).
+    // Accepts input like "677 12 34 56", "+237677123456" or "00237677123456".
+    let local = String(phone).replace(/\D/g, '');
+    if (local.startsWith('00237')) local = local.slice(5);
+    else if (local.startsWith('237') && local.length === 12) local = local.slice(3);
 
     // Cameroon mobile numbers start with 6 (MTN/Orange) and are exactly 9 digits
     if (local.length !== 9 || !local.startsWith('6')) {
       return NextResponse.json({ error: 'Invalid phone number. Enter a valid MTN or Orange number (e.g. 677123456)' }, { status: 400 });
     }
-    const formatted = `237${local}`;
+    // Fapshi expects the local 9-digit format without the 237 country code;
+    // sending 237XXXXXXXXX makes Fapshi reject the number as not MTN/Orange.
+    const formatted = local;
 
     // direct-pay sends a USSD push to the user's handset instead of returning a hosted checkout link.
     // webhookUrl must be configured in the Fapshi dashboard, not sent per-request.
