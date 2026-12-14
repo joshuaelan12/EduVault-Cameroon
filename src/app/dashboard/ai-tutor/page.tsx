@@ -10,6 +10,8 @@ import { askAiTutor } from '@/ai/flows/ai-tutor-flow';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import Markdown from '@/components/Markdown';
+import { useUser } from '@/firebase';
 
 export default function AiTutorPage() {
   const [question, setQuestion] = useState('');
@@ -17,6 +19,8 @@ export default function AiTutorPage() {
   const [isGenerating, setIsGenerating] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { toast } = useToast();
+  const { user } = useUser();
+  const [remaining, setRemaining] = useState<number | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -34,19 +38,18 @@ export default function AiTutorPage() {
     setAnswer(''); 
 
     try {
-      const response = await askAiTutor({ question });
-      if (response && response.answer) {
-        setAnswer(response.answer);
-      } else {
-        throw new Error('No response received from the AI tutor.');
-      }
+      if (!user) throw new Error('Please log in again.');
+      const response = await askAiTutor({ question }, await user.getIdToken());
+      if (typeof response?.remaining === 'number') setRemaining(response.remaining);
+      if (response?.error) throw new Error(response.error);
+      if (!response?.answer) throw new Error('No response received from the AI tutor.');
+      setAnswer(response.answer);
     } catch (err: any) {
-      console.error('AI Tutor error:', err);
-      const errorMessage = err.message || 'Could not get an answer from the AI tutor. This might be due to a server timeout or missing configuration on the host.';
+      const errorMessage = err?.message || 'Could not get an answer from the AI tutor. Please try again.';
       setError(errorMessage);
       toast({
         variant: 'destructive',
-        title: 'AI Tutor Error',
+        title: 'AI Tutor',
         description: errorMessage,
       });
     } finally {
@@ -59,20 +62,15 @@ export default function AiTutorPage() {
       <div className="flex flex-col gap-y-2">
         <h1 className="text-3xl font-bold tracking-tight">AI Tutor</h1>
         <p className="text-muted-foreground">
-          Ask any academic question and get a detailed answer from our AI assistant.
+          Ask any academic question and get a detailed answer from our AI assistant. To ask about a specific past paper, open the paper and use “Ask the AI about this paper”.
         </p>
       </div>
 
       {error && (
         <Alert variant="destructive">
           <AlertCircle className="h-4 w-4" />
-          <AlertTitle>Configuration Error</AlertTitle>
-          <AlertDescription>
-            {error}
-            <p className="mt-2 text-xs opacity-80">
-              Note: If this is on Netlify, ensure the <b>GOOGLE_GENAI_API_KEY</b> environment variable is set in the site settings.
-            </p>
-          </AlertDescription>
+          <AlertTitle>The AI tutor could not answer</AlertTitle>
+          <AlertDescription>{error}</AlertDescription>
         </Alert>
       )}
 
@@ -123,11 +121,12 @@ export default function AiTutorPage() {
                 <Skeleton className="h-4 w-1/2" />
               </div>
             ) : answer ? (
-              <div
-                className="text-sm text-foreground leading-relaxed"
-                style={{ whiteSpace: 'pre-wrap' }}
-              >
-                {answer}
+              <div className="space-y-3">
+                <Markdown text={answer} />
+                <p className="text-xs text-muted-foreground">
+                  AI answers can contain mistakes. Check with your teacher.
+                  {remaining !== null && ` · ${remaining} questions left today`}
+                </p>
               </div>
             ) : (
               <div className="flex items-center justify-center h-full text-sm text-muted-foreground border-2 border-dashed rounded-lg">

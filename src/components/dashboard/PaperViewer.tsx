@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { cn } from '@/lib/utils';
 import PdfViewer from './PdfViewer';
+import PaperTutor from './PaperTutor';
 
 export type ViewerPaper = Pick<PaperEntry, 'id' | 'url' | 'title' | 'year' | 'label' | 'context' | 'free' | 'collectionLabel' | 'collectionHref'>;
 
@@ -138,7 +139,10 @@ export default function PaperViewer({ paper }: { paper: ViewerPaper }) {
         </div>
       </div>
 
-      <PdfViewer url={paper.url} title={paper.title} />
+      <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start lg:gap-4">
+        <PdfViewer url={paper.url} title={paper.title} />
+        <PaperTutor paper={paper} />
+      </div>
 
       <Dialog open={buyOpen} onOpenChange={setBuyOpen}>
         <DialogContent className="max-w-2xl">

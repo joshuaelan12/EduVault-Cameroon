@@ -9,6 +9,8 @@
 
 import {ai} from '@/ai/genkit';
 import {z} from 'genkit';
+import {AuthError} from '@/lib/server-auth';
+import {admitTutorQuestion} from '@/lib/tutor-access';
 
 const AiTutorInputSchema = z.object({
   question: z.string().describe('The question the user is asking the AI tutor.'),
@@ -20,8 +22,31 @@ const AiTutorOutputSchema = z.object({
 });
 export type AiTutorOutput = z.infer<typeof AiTutorOutputSchema>;
 
-export async function askAiTutor(input: AiTutorInput): Promise<AiTutorOutput> {
-  return aiTutorFlow(input);
+export type AskAiTutorResult = AiTutorOutput & {error?: string; remaining?: number};
+
+/**
+ * Answers a general question. Only for signed-in students with an activated account, and
+ * counted in the same daily limit as the paper tutor. Errors come back as `error` (server
+ * action exceptions are hidden from the browser in production).
+ */
+export async function askAiTutor(input: AiTutorInput, idToken: string): Promise<AskAiTutorResult> {
+  const question = String(input?.question ?? '').trim().slice(0, 2000);
+  if (!question) return {answer: '', error: 'Please type a question.'};
+  let remaining: number;
+  try {
+    ({remaining} = await admitTutorQuestion(idToken));
+  } catch (e) {
+    if (e instanceof AuthError) return {answer: '', error: e.message};
+    console.error('[tutor] access check failed', e);
+    return {answer: '', error: 'Could not check your account. Please try again.'};
+  }
+  try {
+    const out = await aiTutorFlow({question});
+    return {...out, remaining};
+  } catch (e) {
+    console.error('[tutor] generation failed', e);
+    return {answer: '', error: 'The AI tutor is not available right now. Please try again in a moment.', remaining};
+  }
 }
 
 const prompt = ai.definePrompt({
@@ -33,7 +58,7 @@ const prompt = ai.definePrompt({
 Answer the following question:
 "{{{question}}}"
 
-Provide the answer in a clear and well-formatted way. Use markdown for formatting if necessary (e.g., lists, bold text).`,
+Provide the answer in a clear and well-formatted way. Use markdown for formatting if necessary (e.g., lists, bold text). Do not use LaTeX or $ signs: write maths in plain text with Unicode (x², √, ×, ÷, ≤, π).`,
 });
 
 const aiTutorFlow = ai.defineFlow(
