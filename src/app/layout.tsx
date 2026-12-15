@@ -10,6 +10,8 @@ export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   themeColor: '#1a56db',
+  // Phones resize the page (not cover it) when the keyboard opens, so chat boxes stay in view.
+  interactiveWidget: 'resizes-content',
 };
 
 export const metadata: Metadata = {

@@ -45,20 +45,20 @@ export default function Pricing() {
             One payment, lifetime access. No subscriptions, no hidden costs.
           </p>
         </div>
-        <div className="mx-auto grid max-w-4xl overflow-hidden rounded-3xl border bg-card shadow-2xl md:grid-cols-5">
-          <div className="relative flex flex-col justify-center overflow-hidden bg-gradient-to-br from-primary via-blue-900 to-slate-950 p-10 text-center text-white md:col-span-2">
+        <div className="mx-auto grid max-w-4xl grid-cols-1 overflow-hidden rounded-3xl border bg-card shadow-2xl md:grid-cols-5">
+          <div className="relative flex flex-col justify-center overflow-hidden bg-gradient-to-br from-primary via-blue-900 to-slate-950 p-6 text-center text-white sm:p-10 md:col-span-2">
             <div className="absolute -right-10 -top-10 h-40 w-40 rounded-full bg-accent/30 blur-2xl" aria-hidden="true" />
             <p className="relative text-sm font-semibold uppercase tracking-widest text-white/70">One-time activation</p>
             <div className="relative my-4" aria-label="Price: 500 XAF one-time">
-              <span className="text-7xl font-extrabold">500</span>
+              <span className="text-6xl font-extrabold sm:text-7xl">500</span>
               <span className="ml-1 text-2xl font-medium text-white/70">XAF</span>
             </div>
             <p className="relative text-white/80">Pay once. Read forever.</p>
-            <p className="relative mt-6 flex items-center justify-center gap-2 text-xs text-white/70">
+            <p className="relative mt-6 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-xs text-white/70">
               <ShieldCheck className="h-4 w-4" aria-hidden="true" /> Secure MTN &amp; Orange MoMo via Fapshi
             </p>
           </div>
-          <div className="p-10 md:col-span-3">
+          <div className="min-w-0 p-6 sm:p-10 md:col-span-3">
             <h3 className="text-xl font-bold">Everything included</h3>
             <ul className="mt-6 space-y-3" aria-label="What's included">
               {features.map((feature) => (

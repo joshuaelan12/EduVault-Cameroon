@@ -109,7 +109,7 @@ export default function PaperViewer({ paper }: { paper: ViewerPaper }) {
         <ArrowLeft className="h-4 w-4" aria-hidden="true" /> {paper.collectionLabel}
       </Link>
 
-      <div className="flex flex-col gap-4 rounded-2xl border bg-card p-4 shadow-sm md:flex-row md:items-center md:justify-between md:p-5">
+      <div className="flex flex-col gap-4 rounded-2xl border bg-card p-4 shadow-sm md:p-5 xl:flex-row xl:items-center xl:justify-between">
         <div className="min-w-0">
           <p className="text-sm font-medium text-primary">{paper.context}</p>
           <h1 className="mt-0.5 text-xl font-bold tracking-tight md:text-2xl">{paper.title}</h1>
@@ -122,7 +122,7 @@ export default function PaperViewer({ paper }: { paper: ViewerPaper }) {
             {hint}
           </p>
         </div>
-        <div className="flex shrink-0 flex-col gap-2 sm:flex-row md:flex-col lg:flex-row">
+        <div className="flex shrink-0 flex-col gap-2 sm:flex-row">
           <Button size="lg" onClick={onDownload} disabled={downloading || state.reason === 'loading' || state.reason === 'limit'}>
             {downloading || state.reason === 'loading' ? (
               <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
@@ -139,7 +139,7 @@ export default function PaperViewer({ paper }: { paper: ViewerPaper }) {
         </div>
       </div>
 
-      <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start lg:gap-4">
+      <div className="pb-20 xl:grid xl:grid-cols-[minmax(0,1fr)_380px] xl:items-start xl:gap-4 xl:pb-0">
         <PdfViewer url={paper.url} title={paper.title} />
         <PaperTutor paper={paper} />
       </div>

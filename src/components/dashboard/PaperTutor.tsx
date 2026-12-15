@@ -140,42 +140,71 @@ function usePaperChat(paper: { id: string; url: string; title: string }) {
 
 type Chat = ReturnType<typeof usePaperChat>;
 
-function ChatPanel({ chat, className }: { chat: Chat; className?: string }) {
+function ChatPanel({ chat, className, compact = false, tight = false }: { chat: Chat; className?: string; compact?: boolean; tight?: boolean }) {
   const { messages, busy, waiting, left, ask, stop, reset } = chat;
   const [draft, setDraft] = useState('');
-  const bottom = useRef<HTMLDivElement>(null);
+  const list = useRef<HTMLDivElement>(null);
+  const pinned = useRef(true);
   const out = left <= 0;
 
+  // Follow the answer as it streams in, unless the student scrolled up to read.
+  // (Scroll the list itself: scrollIntoView would also move the page behind it.)
   useEffect(() => {
-    bottom.current?.scrollIntoView({ block: 'end' });
-  }, [messages]);
+    const el = list.current;
+    if (el && pinned.current) el.scrollTop = el.scrollHeight;
+  }, [messages, waiting]);
+
+  // Keep the latest message in view when the space changes (keyboard opening, rotating).
+  useEffect(() => {
+    const el = list.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => {
+      if (pinned.current) el.scrollTop = el.scrollHeight;
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   const send = () => {
     if (!draft.trim() || busy || out) return;
+    pinned.current = true;
     ask(draft);
     setDraft('');
   };
 
   return (
     <div className={cn('flex min-h-0 flex-col', className)}>
-      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4">
+      <div
+        ref={list}
+        onScroll={(e) => {
+          const el = e.currentTarget;
+          pinned.current = el.scrollHeight - el.scrollTop - el.clientHeight < 48;
+        }}
+        className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-4 py-4"
+      >
         {messages.length === 0 ? (
-          <div className="space-y-4">
-            <div className="rounded-xl bg-primary/5 p-4 text-sm">
+          <div className={compact ? 'space-y-3' : 'space-y-4'}>
+            <div className={cn('rounded-xl bg-primary/5 text-sm', compact ? 'p-3' : 'p-4')}>
               <p className="font-medium text-foreground">I have this paper open.</p>
               <p className="mt-1 text-muted-foreground">
-                Ask about any question by its number, for example <span className="font-medium text-foreground">&ldquo;Explain question 3(b)&rdquo;</span>. I
-                will show you the working step by step.
+                Ask about any question by its number, for example <span className="font-medium text-foreground">&ldquo;Explain question 3(b)&rdquo;</span>
+                {compact ? '.' : '. I will show you the working step by step.'}
               </p>
             </div>
-            <div className="grid gap-2">
+            <div className={compact ? 'flex flex-wrap gap-2' : 'grid gap-2'}>
               {SUGGESTIONS.map((s) => (
                 <button
                   key={s}
                   type="button"
                   disabled={busy || out}
-                  onClick={() => ask(s)}
-                  className="rounded-lg border bg-background px-3 py-2 text-left text-sm font-medium transition-colors hover:border-primary hover:bg-primary/5 hover:text-primary disabled:opacity-50"
+                  onClick={() => {
+                    pinned.current = true;
+                    ask(s);
+                  }}
+                  className={cn(
+                    'border bg-background text-left text-sm font-medium transition-colors hover:border-primary hover:bg-primary/5 hover:text-primary disabled:opacity-50',
+                    compact ? 'rounded-full px-3 py-1.5' : 'rounded-lg px-3 py-2'
+                  )}
                 >
                   {s}
                 </button>
@@ -209,10 +238,9 @@ function ChatPanel({ chat, className }: { chat: Chat; className?: string }) {
             )
           )
         )}
-        <div ref={bottom} />
       </div>
 
-      <div className="border-t bg-background p-3">
+      <div className="border-t bg-background p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -229,12 +257,13 @@ function ChatPanel({ chat, className }: { chat: Chat; className?: string }) {
                 send();
               }
             }}
-            rows={2}
+            rows={compact ? 1 : 2}
             maxLength={1500}
             disabled={out}
-            placeholder={out ? 'Daily limit reached. Come back tomorrow.' : 'Ask about a question in this paper…'}
+            placeholder={out ? 'Daily limit reached. Come back tomorrow.' : 'Ask about this paper…'}
             aria-label="Your question about this paper"
-            className="max-h-32 min-h-[44px] flex-1 resize-none rounded-xl border bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
+            enterKeyHint="send"
+            className="max-h-32 min-h-[44px] min-w-0 flex-1 resize-none rounded-xl border bg-background px-3 py-2 text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60 md:text-sm"
           />
           {busy ? (
             <Button type="button" size="icon" variant="outline" onClick={stop} aria-label="Stop the answer">
@@ -246,8 +275,8 @@ function ChatPanel({ chat, className }: { chat: Chat; className?: string }) {
             </Button>
           )}
         </form>
-        <div className="mt-2 flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
-          <span>AI answers can contain mistakes. Check with your teacher.</span>
+        <div className={cn('mt-2 flex items-center justify-between gap-2 text-[11px] text-muted-foreground', tight && 'hidden')}>
+          <span className="min-w-0">AI answers can contain mistakes. Check with your teacher.</span>
           <span className="flex shrink-0 items-center gap-2">
             <span className="tabular-nums">{left} left today</span>
             {messages.length > 0 && (
@@ -262,7 +291,32 @@ function ChatPanel({ chat, className }: { chat: Chat; className?: string }) {
   );
 }
 
-function PanelHeader() {
+/**
+ * The part of the screen the student can actually see. When a phone keyboard opens, most
+ * browsers shrink only the "visual viewport" and slide it over the page, so a panel fixed to
+ * the bottom of the screen would sit behind the keyboard. We size the sheet to this instead.
+ */
+function useVisibleScreen(active: boolean) {
+  const [box, setBox] = useState<{ height: number; bottom: number } | null>(null);
+  useEffect(() => {
+    const vv = typeof window !== 'undefined' ? window.visualViewport : null;
+    if (!active || !vv) return setBox(null);
+    const update = () => {
+      const bottom = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
+      setBox({ height: Math.round(vv.height), bottom: Math.round(bottom) });
+    };
+    update();
+    vv.addEventListener('resize', update);
+    vv.addEventListener('scroll', update);
+    return () => {
+      vv.removeEventListener('resize', update);
+      vv.removeEventListener('scroll', update);
+    };
+  }, [active]);
+  return box;
+}
+
+function PanelHeader({ compact = false }: { compact?: boolean }) {
   return (
     <div className="flex items-center gap-2.5">
       <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-accent text-white">
@@ -270,7 +324,7 @@ function PanelHeader() {
       </span>
       <div className="min-w-0 text-left">
         <p className="font-semibold leading-tight">Ask the AI about this paper</p>
-        <p className="text-xs text-muted-foreground">Step-by-step help with any question</p>
+        {!compact && <p className="text-xs text-muted-foreground">Step-by-step help with any question</p>}
       </div>
     </div>
   );
@@ -278,16 +332,19 @@ function PanelHeader() {
 
 /**
  * AI tutor that reads the paper on screen. One conversation, shown two ways:
- * large screens get a panel beside the paper (place this component in that grid cell);
+ * large screens (xl, 1280px+) get a panel beside the paper (place this component in that grid cell);
  * phones get a floating "Ask AI" button that opens the chat from the bottom.
  */
 export default function PaperTutor({ paper }: { paper: { id: string; url: string; title: string } }) {
   const chat = usePaperChat(paper);
   const [open, setOpen] = useState(false);
+  const screen = useVisibleScreen(open);
+  // Keyboard open (or a very short screen): give the conversation every pixel.
+  const tight = !!screen && screen.height < 520;
 
   return (
     <>
-      <aside className="sticky top-4 hidden h-[calc(100dvh-17rem)] min-h-[460px] flex-col overflow-hidden rounded-2xl border bg-card shadow-sm lg:flex">
+      <aside className="sticky top-4 hidden h-[calc(100dvh-17rem)] min-h-[460px] flex-col overflow-hidden rounded-2xl border bg-card shadow-sm xl:flex">
         <div className="border-b px-4 py-3">
           <PanelHeader />
         </div>
@@ -296,7 +353,10 @@ export default function PaperTutor({ paper }: { paper: { id: string; url: string
 
       <Button
         onClick={() => setOpen(true)}
-        className="fixed bottom-5 right-4 z-40 h-12 rounded-full px-5 shadow-lg shadow-primary/30 lg:hidden"
+        className={cn(
+          'fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] right-4 z-40 h-12 rounded-full px-5 shadow-lg shadow-primary/30 xl:hidden',
+          open && 'hidden'
+        )}
         aria-label="Ask the AI about this paper"
       >
         <MessageCircleQuestion className="mr-2 h-5 w-5" aria-hidden="true" />
@@ -304,16 +364,25 @@ export default function PaperTutor({ paper }: { paper: { id: string; url: string
         {chat.busy && <Loader2 className="ml-2 h-4 w-4 animate-spin" aria-hidden="true" />}
       </Button>
       <Sheet open={open} onOpenChange={setOpen}>
-        <SheetContent side="bottom" className="flex h-[88dvh] flex-col gap-0 rounded-t-2xl p-0 lg:hidden">
-          <SheetHeader className="border-b px-4 py-3 pr-12">
+        <SheetContent
+          side="bottom"
+          className="flex h-[88dvh] max-h-[88dvh] flex-col gap-0 rounded-t-2xl p-0 sm:left-auto sm:right-0 sm:w-[440px] sm:rounded-tr-none xl:hidden"
+          style={
+            screen
+              ? { height: tight ? screen.height : Math.round(screen.height * 0.9), maxHeight: screen.height, bottom: screen.bottom }
+              : undefined
+          }
+          onOpenAutoFocus={(e) => e.preventDefault()}
+        >
+          <SheetHeader className={cn('shrink-0 border-b px-4 pr-12 text-left', tight ? 'py-2' : 'py-3')}>
             <SheetTitle asChild>
               <div>
-                <PanelHeader />
+                <PanelHeader compact={tight} />
               </div>
             </SheetTitle>
             <SheetDescription className="sr-only">Ask the AI tutor about {paper.title}</SheetDescription>
           </SheetHeader>
-          <ChatPanel chat={chat} className="flex-1" />
+          <ChatPanel chat={chat} className="flex-1" compact tight={tight} />
         </SheetContent>
       </Sheet>
     </>
