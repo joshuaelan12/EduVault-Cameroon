@@ -17,6 +17,7 @@ import { useAdminData } from '@/components/admin/AdminDataProvider';
 import { PageHeader, Panel, RulesNotice, StatCard } from '@/components/admin/AdminUi';
 import { DailyBarChart } from '@/components/admin/DailyBarChart';
 import { Button } from '@/components/ui/button';
+import { BackupButton } from '@/components/admin/BackupButton';
 import { ACTIVATION_FEE, dailySeries, formatDate, formatXAF, initials, toDate } from '@/lib/admin';
 
 export default function AdminOverviewPage() {
@@ -80,11 +81,14 @@ export default function AdminOverviewPage() {
         title="Dashboard"
         description="A live overview of your students, payments and support requests."
         actions={
-          <Button asChild>
-            <Link href="/admin/users">
-              Manage users <ArrowRight className="ml-2 h-4 w-4" />
-            </Link>
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <BackupButton />
+            <Button asChild>
+              <Link href="/admin/users">
+                Manage users <ArrowRight className="ml-2 h-4 w-4" />
+              </Link>
+            </Button>
+          </div>
         }
       />
 
