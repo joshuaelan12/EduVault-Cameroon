@@ -1,8 +1,8 @@
 'use client';
 
-import { useMemo } from 'react';
-import { useUser, useFirestore, useDoc, useMemoFirebase } from '@/firebase';
-import { doc } from 'firebase/firestore';
+import { useEffect, useState } from 'react';
+import { doc, onSnapshot } from 'firebase/firestore';
+import { useFirestore, useUser } from '@/firebase';
 
 interface UseAdminResult {
   isAdmin: boolean;
@@ -10,39 +10,27 @@ interface UseAdminResult {
 }
 
 /**
- * A hook to determine if the current user has admin privileges.
- * An admin is defined as a user who exists in Firebase Auth but
- * does NOT have a corresponding document in the 'users' collection in Firestore.
- *
- * @returns {UseAdminResult} An object containing the admin status and loading state.
+ * Whether the signed-in user is an admin: admins/{uid} exists. Only the server creates it, for
+ * confirmed email addresses listed in the ADMIN_EMAILS setting (see /api/account/sync), and the
+ * Firestore rules use the same document. Loading until the answer for this user has arrived.
  */
 export function useAdmin(): UseAdminResult {
   const { user, isUserLoading } = useUser();
   const firestore = useFirestore();
+  const [answer, setAnswer] = useState<{ uid: string; isAdmin: boolean } | null>(null);
 
-  // Memoize the document reference to prevent re-renders.
-  // This ref points to where a REGULAR user's document would be.
-  const userDocRef = useMemoFirebase(() => {
-    if (!user?.uid) return null;
-    return doc(firestore, 'users', user.uid);
-  }, [firestore, user?.uid]);
+  useEffect(() => {
+    if (!user) return;
+    return onSnapshot(
+      doc(firestore, 'admins', user.uid),
+      (snap) => setAnswer({ uid: user.uid, isAdmin: snap.exists() }),
+      () => setAnswer({ uid: user.uid, isAdmin: false })
+    );
+  }, [firestore, user]);
 
-  // Attempt to fetch the document.
-  const { data: userDoc, isLoading: isDocLoading } = useDoc(userDocRef);
-
-  const isAdmin = useMemo(() => {
-    // If the main user object is still loading, we can't make a decision.
-    if (isUserLoading || isDocLoading) {
-      return false;
-    }
-    
-    // If a user is logged in (exists in Auth) but their document does NOT exist in Firestore,
-    // they are considered an admin.
-    return !!user && !userDoc;
-  }, [user, userDoc, isUserLoading, isDocLoading]);
-
+  const known = !!user && answer?.uid === user.uid;
   return {
-    isAdmin,
-    isAdminLoading: isUserLoading || isDocLoading,
+    isAdmin: known && answer!.isAdmin,
+    isAdminLoading: isUserLoading || (!!user && !known),
   };
 }

@@ -1,6 +1,7 @@
 
 'use client';
 
+import { VerifyEmailBanner } from '@/components/account/AccountSync';
 import { useUser, useFirestore, useDoc, useMemoFirebase, useAuth } from '@/firebase';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect } from 'react';
@@ -182,6 +183,7 @@ export default function DashboardLayout({
              </div>
         </header>
         <div className="min-w-0 flex-1 overflow-x-clip p-4 md:p-6">
+          <VerifyEmailBanner />
           {userData?.isActive && <PaymentWatcher fullName={userData.fullName} />}
           {children}
         </div>

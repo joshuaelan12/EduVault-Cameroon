@@ -1,9 +1,9 @@
+/** The site's Firebase project (moved here in December 2026). These values are public by design. */
 export const firebaseConfig = {
-  "projectId": "studio-6824922601-4b696",
-  "appId": "1:748173269682:web:1e585dc2f34a3125c647ab",
-  "storageBucket": "studio-6824922601-4b696.appspot.com",
-  "apiKey": "AIzaSyBA2Kac8-cGDX8cYSTNuk0pp3DjvtFlZkE",
-  "authDomain": "studio-6824922601-4b696.firebaseapp.com",
-  "measurementId": "",
-  "messagingSenderId": "748173269682"
+  apiKey: 'AIzaSyCX99OOYlWmDf3g-yP73fKgbgMZfdI-jno',
+  authDomain: 'assignment-cv-e1953.firebaseapp.com',
+  projectId: 'assignment-cv-e1953',
+  storageBucket: 'assignment-cv-e1953.firebasestorage.app',
+  messagingSenderId: '379304164807',
+  appId: '1:379304164807:web:b75e48108ea4cf2d48ade2',
 };

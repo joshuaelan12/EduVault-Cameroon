@@ -6,10 +6,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth, useFirestore } from "@/firebase";
-import { createUserWithEmailAndPassword } from "firebase/auth";
-import { doc } from "firebase/firestore";
-import { setDocumentNonBlocking } from "@/firebase/non-blocking-updates";
-import { serverTimestamp } from "firebase/firestore";
+import { createUserWithEmailAndPassword, sendEmailVerification } from "firebase/auth";
+import { doc, serverTimestamp, setDoc } from "firebase/firestore";
+import { authErrorMessage, moveLegacyAccount, syncAccount } from "@/lib/legacy-login";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -35,14 +34,24 @@ export default function RegisterPage() {
     setLoading(true);
 
     try {
-      const userCredential = await createUserWithEmailAndPassword(auth, email, password);
+      // Registered before our move to the new system, with the same password? Bring that account over.
+      const moved = await moveLegacyAccount(auth, email.trim(), password).catch((e) => {
+        if (e?.code === 'auth/email-already-in-use') throw e;
+        return null;
+      });
+      if (moved) {
+        toast({ title: "Welcome back!", description: "We found your previous account and restored it." });
+        router.push("/dashboard");
+        return;
+      }
+      const userCredential = await createUserWithEmailAndPassword(auth, email.trim(), password);
       const user = userCredential.user;
 
       const userDocRef = doc(firestore, "users", user.uid);
       const userData = {
         id: user.uid,
         fullName,
-        email,
+        email: user.email, // exactly as Firebase stores it (the security rules compare them)
         phone,
         emailVerified: user.emailVerified,
         isActive: false, // Account is not active until payment
@@ -52,19 +61,23 @@ export default function RegisterPage() {
         createdAt: serverTimestamp(),
       };
       
-      setDocumentNonBlocking(userDocRef, userData, { merge: true });
+      await setDoc(userDocRef, userData);
+      // Confirming the email protects the account, and restores an account from before our
+      // move to the new system. Neither step may block registration.
+      await sendEmailVerification(user, { url: `${window.location.origin}/dashboard` }).catch(() => {});
+      syncAccount(user).catch(() => {});
 
       toast({
-        title: "Registration Successful",
-        description: "Your account has been created. Please log in.",
+        title: "Welcome!",
+        description: `Your account has been created. We sent a confirmation link to ${user.email}.`,
       });
-      router.push("/login");
+      router.push("/dashboard");
 
     } catch (error: any) {
       toast({
         variant: "destructive",
         title: "Registration Failed",
-        description: error.message,
+        description: authErrorMessage(error),
       });
     } finally {
       setLoading(false);

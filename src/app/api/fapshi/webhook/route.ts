@@ -1,64 +1,42 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { initializeApp, getApps } from 'firebase/app';
-import { getFirestore, doc, updateDoc } from 'firebase/firestore';
-import { firebaseConfig } from '@/firebase/config';
-import { PRICES } from '@/lib/pricing';
+import { applyFapshiPayment, fapshiStatus, uidForExternalId } from '@/lib/fapshi-server';
+import { ServerNotConfigured } from '@/lib/firebase-admin';
 
-const BASE_URL = process.env.FAPSHI_BASE_URL || 'https://sandbox.fapshi.com';
-const API_USER = process.env.FAPSHI_API_USER!;
-const API_KEY  = process.env.FAPSHI_API_KEY!;
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
 
-function getDb() {
-  if (!getApps().length) {
-    initializeApp(firebaseConfig);
-  }
-  return getFirestore();
-}
-
+/**
+ * Fapshi calls this when a payment changes status. We never trust the payload: the transaction
+ * is read back from Fapshi, and its externalId says whose it is (an account in this project, or
+ * one moved here from the previous project). The dashboard does the same while the student
+ * waits, so whichever comes first unlocks the purchase; the other finds it already done.
+ */
 export async function POST(req: NextRequest) {
   try {
-    const payload = await req.json();
-    const { transId } = payload;
+    const payload = await req.json().catch(() => ({}));
+    const transId = typeof payload?.transId === 'string' ? payload.transId : '';
+    if (!transId) return NextResponse.json({ error: 'Missing transId' }, { status: 400 });
 
-    if (!transId) {
-      return NextResponse.json({ error: 'Missing transId' }, { status: 400 });
-    }
-
-    // Verify the payment with Fapshi and derive userId from the transaction record
-    // (never trust userId from the webhook payload — always read it from the authoritative source)
-    const statusRes = await fetch(`${BASE_URL}/payment-status/${transId}`, {
-      headers: { apiuser: API_USER, apikey: API_KEY },
-    });
-    const statusData = await statusRes.json();
-
-    if (statusData.status !== 'SUCCESSFUL') {
-      return NextResponse.json({ received: true, activated: false });
-    }
-
-    // Paper downloads and the download pass are recorded by the dashboard; only the
-    // activation payment activates an account.
-    if (statusData.amount !== PRICES.activation) {
-      return NextResponse.json({ received: true, activated: false });
-    }
-
-    // externalId is what we passed at initiation (the user's Firebase UID)
-    const userId = statusData.externalId;
-    if (!userId) {
+    const st = await fapshiStatus(transId);
+    if (!st || st.status !== 'SUCCESSFUL') return NextResponse.json({ received: true, applied: false });
+    if (!st.externalId) {
       console.error(`[Fapshi] No externalId on transaction ${transId}`);
-      return NextResponse.json({ received: true, activated: false });
+      return NextResponse.json({ received: true, applied: false });
     }
-
-    // NOTE: This webhook uses the Firebase Client SDK (no service account configured).
-    // The Firestore write requires Firebase Admin SDK to bypass security rules.
-    // Until FIREBASE_SERVICE_ACCOUNT is configured and firebase-admin is installed,
-    // activation happens via the client-side polling in the dashboard page instead.
-    const db = getDb();
-    await updateDoc(doc(db, 'users', userId), { isActive: true });
-
-    console.log(`[Fapshi] Activated user ${userId} via transaction ${transId}`);
-    return NextResponse.json({ received: true, activated: true });
+    const uid = await uidForExternalId(st.externalId);
+    if (!uid) {
+      // A student from the old project who has not logged in since the move: their first
+      // login moves the account, and the dashboard then confirms the payment.
+      console.warn(`[Fapshi] No account yet for ${st.externalId} (transaction ${transId})`);
+      return NextResponse.json({ received: true, applied: false });
+    }
+    const result = await applyFapshiPayment(transId, uid);
+    console.log(`[Fapshi] ${transId} for ${uid}: ${result.status}${'purpose' in result ? ` (${result.purpose})` : ''}`);
+    return NextResponse.json({ received: true, applied: result.status === 'SUCCESSFUL' });
   } catch (err: any) {
-    console.error('[Fapshi webhook error]', err);
-    return NextResponse.json({ error: err.message || 'Server error' }, { status: 500 });
+    if (err instanceof ServerNotConfigured) console.error('[Fapshi webhook]', err.message);
+    else console.error('[Fapshi webhook error]', err);
+    // 500 makes Fapshi retry later.
+    return NextResponse.json({ error: 'Server error' }, { status: 500 });
   }
 }

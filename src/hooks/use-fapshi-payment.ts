@@ -1,9 +1,9 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { doc, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
-import { useFirestore, useUser } from '@/firebase';
-import { PRICES, isPurpose, type PaymentPurpose } from '@/lib/pricing';
+import { doc } from 'firebase/firestore';
+import { useDoc, useFirestore, useMemoFirebase, useUser } from '@/firebase';
+import { isPurpose, type PaymentPurpose } from '@/lib/pricing';
 
 /** A payment the user started on Fapshi's page and that we are waiting to confirm. */
 export type PendingPayment = {
@@ -49,8 +49,8 @@ export function useStartPayment() {
       try {
         const res = await fetch('/api/fapshi/initiate', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ uid: user.uid, email: user.email, purpose, paperId: opts.paperId, returnTo: opts.returnTo }),
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${await user.getIdToken()}` },
+          body: JSON.stringify({ purpose, paperId: opts.paperId, returnTo: opts.returnTo }),
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || 'Payment failed');
@@ -74,13 +74,18 @@ export function useStartPayment() {
 type Outcome = { kind: 'confirmed' | 'failed'; payment: PendingPayment };
 
 /**
- * Resumes a payment after the user comes back from Fapshi: polls the status every 5 seconds,
- * then records the payment (and activates the account for the activation fee).
- * `only` limits it to some payment types, so each screen handles its own.
+ * Resumes a payment after the user comes back from Fapshi: every 5 seconds asks the server to
+ * confirm it. The server checks the transaction with Fapshi and unlocks what was bought (the
+ * browser cannot unlock anything itself). `only` limits it to some payment types, so each
+ * screen handles its own. `fullName` is kept for older callers.
  */
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
 export function usePendingPayment(only: PaymentPurpose[], fullName?: string | null) {
   const { user } = useUser();
   const firestore = useFirestore();
+  const ref = useMemoFirebase(() => (user ? doc(firestore, 'users', user.uid) : null), [firestore, user]);
+  const { data: profile } = useDoc<{ legacyUid?: string }>(ref);
+  const legacyUid = profile?.legacyUid ?? null;
   const [pending, setPending] = useState<PendingPayment | null>(null);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   const onlyKey = only.join(',');
@@ -88,14 +93,21 @@ export function usePendingPayment(only: PaymentPurpose[], fullName?: string | nu
 
   useEffect(() => {
     if (!user) return;
-    const p = readPending(user.uid);
+    // A payment started just before the move to the new system was saved under the old account id.
+    const p = readPending(user.uid) ?? (legacyUid ? readPending(legacyUid) : null);
     if (p && onlyKey.split(',').includes(p.purpose)) setPending(p);
-  }, [user, onlyKey]);
+  }, [user, onlyKey, legacyUid]);
+
+  const clearAll = useCallback(() => {
+    if (!user) return;
+    clearPending(user.uid);
+    if (legacyUid) clearPending(legacyUid);
+  }, [user, legacyUid]);
 
   const cancel = useCallback(() => {
-    if (user) clearPending(user.uid);
+    clearAll();
     setPending(null);
-  }, [user]);
+  }, [clearAll]);
 
   useEffect(() => {
     if (!pending || !user) return;
@@ -103,65 +115,21 @@ export function usePendingPayment(only: PaymentPurpose[], fullName?: string | nu
       if (busy.current) return;
       busy.current = true;
       try {
-        const res = await fetch(`/api/fapshi/check?transId=${encodeURIComponent(pending.transId)}&uid=${encodeURIComponent(user.uid)}`);
+        const res = await fetch('/api/fapshi/confirm', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${await user.getIdToken()}` },
+          body: JSON.stringify({ transId: pending.transId, paperId: pending.paperId ?? null, paperTitle: pending.paperTitle ?? null }),
+        });
+        if (!res.ok) return; // session or server trouble: keep trying
         const data = await res.json();
         if (data.status === 'SUCCESSFUL') {
           clearInterval(timer);
-          const amount = typeof data.amount === 'number' ? data.amount : PRICES[pending.purpose];
-          // The transaction must belong to this user and be for the full price.
-          if (data.matchesUser === false || amount < PRICES[pending.purpose]) {
-            clearPending(user.uid);
-            setPending(null);
-            setOutcome({ kind: 'failed', payment: pending });
-            return;
-          }
-          // Purchases are kept on the user's own profile (owners may update it), so the
-          // download unlocks without any special database rules.
-          if (pending.purpose !== 'activation') {
-            const entry = { transId: pending.transId, amount, at: Date.now() };
-            try {
-              await updateDoc(
-                doc(firestore, 'users', user.uid),
-                pending.purpose === 'pass'
-                  ? { downloadPass: entry }
-                  : { [`paperPurchases.${pending.paperId}`]: { ...entry, title: pending.paperTitle ?? null } }
-              );
-            } catch (e) {
-              // Keep the pending payment so it is retried on the next visit.
-              console.warn('Could not save purchase', e);
-              setPending(null);
-              setOutcome({ kind: 'failed', payment: pending });
-              return;
-            }
-          }
-          // A record for the admin Payments page. It must never block the student.
-          try {
-            await setDoc(doc(firestore, 'users', user.uid, 'payments', pending.transId), {
-              userId: user.uid,
-              transId: pending.transId,
-              amount,
-              type: pending.purpose,
-              paperId: pending.paperId ?? null,
-              paperTitle: pending.paperTitle ?? null,
-              status: 'SUCCESSFUL',
-              provider: 'fapshi',
-              medium: data.medium ?? null,
-              userEmail: user.email ?? null,
-              userName: fullName ?? null,
-              createdAt: serverTimestamp(),
-            });
-          } catch (e) {
-            console.warn('Could not record payment', e);
-          }
-          if (pending.purpose === 'activation') {
-            await updateDoc(doc(firestore, 'users', user.uid), { isActive: true });
-          }
-          clearPending(user.uid);
+          clearAll();
           setPending(null);
           setOutcome({ kind: 'confirmed', payment: pending });
-        } else if (data.status === 'FAILED' || data.status === 'EXPIRED') {
+        } else if (['FAILED', 'EXPIRED', 'MISMATCH', 'INVALID', 'UNKNOWN'].includes(data.status)) {
           clearInterval(timer);
-          clearPending(user.uid);
+          clearAll();
           setPending(null);
           setOutcome({ kind: 'failed', payment: pending });
         }
@@ -174,7 +142,7 @@ export function usePendingPayment(only: PaymentPurpose[], fullName?: string | nu
     const timer = setInterval(check, 5000);
     check();
     return () => clearInterval(timer);
-  }, [pending, user, firestore, fullName]);
+  }, [pending, user, clearAll]);
 
   const clearOutcome = useCallback(() => setOutcome(null), []);
   return { pending, outcome, cancel, clearOutcome };

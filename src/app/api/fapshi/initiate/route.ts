@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { PRICES, isPurpose, type PaymentPurpose } from '@/lib/pricing';
+import { authErrorResponse, bearer, verifyIdToken } from '@/lib/server-auth';
 
 const BASE_URL = process.env.FAPSHI_BASE_URL || 'https://sandbox.fapshi.com';
 const API_USER = process.env.FAPSHI_API_USER!;
@@ -14,11 +15,11 @@ const MESSAGES: Record<PaymentPurpose, string> = {
 
 export async function POST(req: NextRequest) {
   try {
-    const { uid, email, purpose: rawPurpose, paperId, returnTo } = await req.json();
-
-    if (!uid || typeof uid !== 'string') {
-      return NextResponse.json({ error: 'uid is required' }, { status: 400 });
-    }
+    // Who is paying comes from their verified login, never from the request body.
+    const me = await verifyIdToken(bearer(req));
+    const uid = me.uid;
+    const email = me.email;
+    const { purpose: rawPurpose, paperId, returnTo } = await req.json();
     // Older clients send no purpose: that was always the activation.
     const purpose: PaymentPurpose = rawPurpose === undefined ? 'activation' : rawPurpose;
     if (!isPurpose(purpose)) {
@@ -64,6 +65,8 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ link: data.link, transId: data.transId, amount: PRICES[purpose] });
   } catch (err: any) {
+    const handled = authErrorResponse(err);
+    if (handled) return handled;
     return NextResponse.json({ error: err.message || 'Server error' }, { status: 500 });
   }
 }

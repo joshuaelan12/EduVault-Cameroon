@@ -27,6 +27,8 @@ export type PaymentRecord = {
   type?: string;
   paperId?: string | null;
   paperTitle?: string | null;
+  /** The student's account id in the previous Firebase project, for payments moved from there. */
+  legacyUserId?: string | null;
   createdAt?: FirestoreDate;
 };
 

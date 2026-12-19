@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server';
 import { ai } from '@/ai/genkit';
-import { AuthError, bearer } from '@/lib/server-auth';
+import { authErrorResponse, bearer } from '@/lib/server-auth';
 import { checkTutorAccess } from '@/lib/tutor-access';
 
 export const runtime = 'nodejs';
@@ -81,7 +81,8 @@ export async function POST(req: NextRequest) {
   try {
     access = await checkTutorAccess(bearer(req));
   } catch (e) {
-    if (e instanceof AuthError) return Response.json({ error: e.message }, { status: e.status });
+    const handled = authErrorResponse(e);
+    if (handled) return handled;
     console.error('[tutor] access check failed', e);
     return Response.json({ error: 'Could not check your account. Please try again.' }, { status: 502 });
   }

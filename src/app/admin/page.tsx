@@ -18,6 +18,7 @@ import { PageHeader, Panel, RulesNotice, StatCard } from '@/components/admin/Adm
 import { DailyBarChart } from '@/components/admin/DailyBarChart';
 import { Button } from '@/components/ui/button';
 import { BackupButton } from '@/components/admin/BackupButton';
+import { ImportBackupButton } from '@/components/admin/ImportBackupButton';
 import { ACTIVATION_FEE, dailySeries, formatDate, formatXAF, initials, toDate } from '@/lib/admin';
 
 export default function AdminOverviewPage() {
@@ -83,6 +84,7 @@ export default function AdminOverviewPage() {
         actions={
           <div className="flex flex-wrap gap-2">
             <BackupButton />
+            <ImportBackupButton />
             <Button asChild>
               <Link href="/admin/users">
                 Manage users <ArrowRight className="ml-2 h-4 w-4" />

@@ -102,7 +102,7 @@ export default function AdminPaymentsPage() {
     const transId = p.transId || p.id;
     setVerification((v) => ({ ...v, [p.id]: 'checking' }));
     try {
-      const res = await fetch(`/api/fapshi/check?transId=${encodeURIComponent(transId)}&uid=${encodeURIComponent(p.userId)}`);
+      const res = await fetch(`/api/fapshi/check?transId=${encodeURIComponent(transId)}&uid=${encodeURIComponent(p.userId)}${p.legacyUserId ? `&alt=${encodeURIComponent(p.legacyUserId)}` : ''}`);
       const data = await res.json();
       let state: Verification = 'error';
       if (res.ok) {
